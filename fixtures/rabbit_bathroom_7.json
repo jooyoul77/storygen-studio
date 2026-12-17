@@ -1,0 +1,256 @@
+{
+  "schema": "shots_bridge_v1",
+  "project": {
+    "slug": "rabbit_bathroom_mold_v1",
+    "title": "미니토끼 욕실 곰팡이 젤",
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration_s": 35.0,
+    "brand": "living",
+    "style_lock": "한국 원룸 욕실·침실, 따뜻한 크림 하이라이트와 차가운 타일 그림자. 오늘의 리빙픽 팔레트 고정: 배경 #FBF6EE · 잉크 #2E2A26 · 액센트 #E1683C.",
+    "character_lock": "미니토끼 = 하얀 2.5D 치비 토끼 마스코트(길고 축 처진 귀·동그란 볼·커다란 눈·장난감 질감) + 분홍색 푹신한 헤어밴드 고정."
+  },
+  "shots": [
+    {
+      "shot": 1,
+      "duration": 3.0,
+      "start": 0.0,
+      "end": 3.0,
+      "scene": "현관·밤",
+      "scale": "wide",
+      "description": "현관문을 열고 들어오는 지친 미니토끼의 모습",
+      "prompt": "Vertical 9:16 cartoon frame, tired little white chibi rabbit with floppy ears and a pink fluffy headband entering a small Korean apartment entrance at night, dropping shoulders, warm indoor light against a cool hallway, living-pick palette cream #FBF6EE ink #2E2A26 accent #E1683C",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "휴… 오늘도 힘들다",
+      "subtitle": { "text": "휴… 오늘도 힘들다", "emphasis": ["힘들다"] },
+      "sfx": ["door_close", "sigh"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "character",
+          "id": "mini_rabbit",
+          "assetId": "3ef157ad6be026a3ea65639f4c211df5efd853d38fcb6bc7bd0ed4103c135f1b.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "scene",
+          "id": "kr_entrance_curtain_27",
+          "assetId": "60f7b978a600641ad44b9ce8d013e00c9409d3f9f647593804c6628a5f55a789.png"
+        }
+      ],
+      "still": {
+        "assetId": "60f7b978a600641ad44b9ce8d013e00c9409d3f9f647593804c6628a5f55a789.png",
+        "source": "studio_kit"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 2,
+      "duration": 4.0,
+      "start": 3.0,
+      "end": 7.0,
+      "scene": "욕실",
+      "scale": "medium",
+      "description": "욕실 문을 열고 세면대·타일 틈새의 곰팡이를 발견하고 경악하는 모습",
+      "prompt": "Vertical 9:16 cartoon frame, little white chibi rabbit with pink headband opening a bathroom door and recoiling in shock at dark mold spots in the sink and tile grout, Korean apartment bathroom, cool tile blue-gray and warm cream light, living-pick palette",
+      "motion": { "kind": "kenburns", "preset": "shake" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "어…? 여기 또 곰팡이가…",
+      "subtitle": { "text": "어…? 여기 또 곰팡이가…", "emphasis": ["곰팡이"] },
+      "sfx": ["shock"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "character",
+          "id": "mini_rabbit",
+          "assetId": "3ef157ad6be026a3ea65639f4c211df5efd853d38fcb6bc7bd0ed4103c135f1b.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "scene",
+          "id": "kr_bathroom_01",
+          "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png"
+        }
+      ],
+      "still": {
+        "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png",
+        "source": "studio_kit"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 3,
+      "duration": 5.0,
+      "start": 7.0,
+      "end": 12.0,
+      "scene": "욕실(상상)",
+      "scale": "medium",
+      "description": "상상 컷: 락스에 휴지를 적셔 붙이고 코를 막고 기다리는 스트레스 상황",
+      "prompt": "Vertical 9:16 cartoon frame, imagination bubble showing the little white chibi rabbit with pink headband pinching its nose, sticking bleach-soaked tissue paper onto moldy tile grout, holding a clock, tired and stressed expression, Korean bathroom, soft cream background",
+      "motion": { "kind": "still" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "락스 냄새… 휴지 붙이고… 또 언제 닦아?",
+      "subtitle": { "text": "락스 냄새… 휴지 붙이고… 또 언제 닦아?", "emphasis": ["언제 닦아"] },
+      "sfx": ["sigh", "clock"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "character",
+          "id": "mini_rabbit",
+          "assetId": "3ef157ad6be026a3ea65639f4c211df5efd853d38fcb6bc7bd0ed4103c135f1b.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "scene",
+          "id": "kr_bathroom_01",
+          "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png"
+        }
+      ],
+      "still": {
+        "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png",
+        "source": "studio_kit"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 4,
+      "duration": 4.0,
+      "start": 12.0,
+      "end": 16.0,
+      "scene": "욕실",
+      "scale": "close",
+      "description": "반전: 밝은 배경에 젤 타입 곰팡이 제거제가 짠 등장하는 제품 실사 합성 컷",
+      "prompt": "Vertical 9:16 product hero frame, bright cream background, real product photo of Homsuta mold gel tube composited beside the happy little white chibi rabbit with pink headband, squeeze tube pointing at tile grout, clean graphic layout, living-pick palette",
+      "motion": { "kind": "still" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "그냥 쭉 짜서 바르고 냅두세요",
+      "subtitle": { "text": "그냥 쭉 짜서 바르고 냅두세요", "emphasis": ["쭉 짜서"] },
+      "sfx": ["ding"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "kr_bathroom_01",
+          "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "prop",
+          "id": "homsuta_mold_gel_26",
+          "assetId": "d701684b2149bb7ccdadf98f32af3de01c066f40c6fd9cbacba674aee3d5fbfa.png"
+        }
+      ],
+      "still": {
+        "assetId": "d701684b2149bb7ccdadf98f32af3de01c066f40c6fd9cbacba674aee3d5fbfa.png",
+        "source": "studio_kit"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 5,
+      "duration": 6.0,
+      "start": 16.0,
+      "end": 22.0,
+      "scene": "욕실",
+      "scale": "detail",
+      "description": "실사 비포/애프터: 왼쪽은 곰팡이 낀 타일, 오른쪽은 하얗게 깨끗해진 타일",
+      "prompt": "Vertical 9:16 split before-and-after real photo frame of Korean bathroom tile grout, left side black mold streaks, right side clean white tile, small Korean labels 전 and 후 at the bottom of each half",
+      "motion": { "kind": "still" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "잠깐 뒤 물만 뿌리면 끝!",
+      "subtitle": { "text": "잠깐 뒤 물만 뿌리면 끝!", "emphasis": ["물만 뿌리면"] },
+      "sfx": ["sparkle", "water"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "kr_bathroom_01",
+          "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png"
+        }
+      ],
+      "visual": {
+        "kind": "split",
+        "files": ["kr_bathroom_01/before.png", "kr_bathroom_01/after.png"],
+        "labels": ["전", "후"]
+      }
+    },
+    {
+      "shot": 6,
+      "duration": 6.0,
+      "start": 22.0,
+      "end": 28.0,
+      "scene": "욕실",
+      "scale": "medium",
+      "description": "깨끗해진 욕실에서 기분 좋게 샤워하는 미니토끼(음표 스티커)",
+      "prompt": "Vertical 9:16 cartoon frame, cheerful little white chibi rabbit with pink headband showering in a sparkling clean Korean bathroom, music note stickers floating, bright warm light, water droplets, living-pick palette",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "아~ 상쾌해!",
+      "subtitle": { "text": "아~ 상쾌해!", "emphasis": ["상쾌해"] },
+      "sfx": ["water", "bgm_bright"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "character",
+          "id": "mini_rabbit",
+          "assetId": "3ef157ad6be026a3ea65639f4c211df5efd853d38fcb6bc7bd0ed4103c135f1b.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "scene",
+          "id": "kr_bathroom_01",
+          "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png"
+        }
+      ],
+      "still": {
+        "assetId": "64d20892bd46dc715a621ea0c066c4f1d224535018b5e3899a30e73eaef2d9e3.png",
+        "source": "studio_kit"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 7,
+      "duration": 7.0,
+      "start": 28.0,
+      "end": 35.0,
+      "scene": "침실",
+      "scale": "wide",
+      "description": "아늑한 침실에서 고양이와 함께 숙면하는 엔딩 + 제품 링크 유도",
+      "prompt": "Vertical 9:16 cartoon frame, cozy Korean bedroom at night, little white chibi rabbit with pink headband sleeping peacefully in bed beside a small cat, warm bedside lamp, soft moonlight, living-pick palette, space at the bottom for a CTA caption",
+      "motion": { "kind": "kenburns", "preset": "pull_out" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "오늘 밤은 푹 자야지",
+      "subtitle": { "text": "오늘 밤은 푹 자야지 · 프로필 링크 확인", "emphasis": ["푹", "프로필 링크"] },
+      "sfx": ["lullaby"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "character",
+          "id": "mini_rabbit",
+          "assetId": "3ef157ad6be026a3ea65639f4c211df5efd853d38fcb6bc7bd0ed4103c135f1b.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "scene",
+          "id": "kr_bedroom_01",
+          "assetId": "d6245a96d72e963b144a47327548cf9624acc1fdc78a75ba1052521fa7ea0d0c.png"
+        }
+      ],
+      "still": {
+        "assetId": "d6245a96d72e963b144a47327548cf9624acc1fdc78a75ba1052521fa7ea0d0c.png",
+        "source": "studio_kit"
+      },
+      "visual": { "kind": "still" }
+    }
+  ]
+}
