@@ -314,4 +314,8 @@ test('missing or broken SHORT_MAKER_DIR returns a Korean 400 and unknown project
 
   process.env.SHORT_MAKER_DIR = saved;
   assert.equal(bake.checkShortMaker().root, path.resolve(saved));
+
+  const outside = await requestJson('POST', '/projects/' + projectId + '/bake', { outDir: path.join(temp, '..') });
+  assert.equal(outside.status, 400);
+  assert.match(outside.body.error, /SIAN_EXPORT_DIR/);
 });

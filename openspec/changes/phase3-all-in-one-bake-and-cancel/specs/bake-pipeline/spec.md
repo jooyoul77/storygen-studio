@@ -34,6 +34,15 @@ Starting a bake while a bake or autopilot run is active for the same project MUS
 - **WHEN** a client gets `/api/projects/:id/bake` after a bake finished
 - **THEN** the response is HTTP 200 with `run.status` and the final video URL
 
+### Requirement: Bake output folder stays inside the export root
+
+An optional `outDir` on the bake request MUST be rejected with HTTP 400 and a Korean message when it resolves outside `SIAN_EXPORT_DIR`.
+
+#### Scenario: Outside outDir is rejected
+
+- **WHEN** a client posts to `/api/projects/:id/bake` with an `outDir` outside the export root
+- **THEN** the response is HTTP 400 and the error text names `SIAN_EXPORT_DIR`
+
 ### Requirement: Short-maker configuration errors are reported in Korean
 
 Before starting work, the bake endpoint MUST reject with HTTP 400 and a Korean message when `SHORT_MAKER_DIR` is not set, when the folder does not exist, or when `scripts/sian_to_video.py` is missing inside it. The message MUST name `SHORT_MAKER_DIR`.

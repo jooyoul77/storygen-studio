@@ -1,6 +1,8 @@
+const path = require('node:path');
 const galleryStore = require('../services/galleryStore');
 const autopilot = require('../services/autopilot');
 const bake = require('../services/bake');
+const { exportRoot, pathInside } = require('../services/sianExport');
 
 function publicRun(run) {
   if (!run) return null;
@@ -59,7 +61,14 @@ exports.startBake = async (req, res) => {
       return res.status(409).json({ error: '자동 실행이 진행 중입니다. 먼저 중지하세요', jobId: autopilot.activeJobId(projectId) });
     }
     const input = req.body?.options || req.body || {};
-    const { jobId } = bake.beginBake(story, { outDir: input.outDir, python: input.python });
+    let outDir;
+    if (input.outDir) {
+      outDir = path.resolve(String(input.outDir));
+      if (!pathInside(exportRoot(), outDir)) {
+        return res.status(400).json({ error: 'outDir는 SIAN_EXPORT_DIR 안이어야 합니다' });
+      }
+    }
+    const { jobId } = bake.beginBake(story, { outDir, python: input.python });
     res.status(202).json({ projectId, jobId, progressJobId: jobId, status: 'running' });
   } catch (error) {
     res.status(400).json({ error: error.message });
