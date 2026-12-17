@@ -6,6 +6,12 @@ let counter = 0;
 
 const clamp = n => Math.max(0, Math.min(100, Math.round(Number.isFinite(n) ? n : 0)));
 const nowIso = () => new Date().toISOString();
+// 같은 밀리초 안에 갱신해도 updatedAt이 이전 값보다 커지도록 보장한다.
+const nextIso = previous => {
+  const prevMs = Date.parse(previous || '');
+  const now = Date.now();
+  return new Date(Number.isFinite(prevMs) ? Math.max(now, prevMs + 1) : now).toISOString();
+};
 
 function computePercent(job) {
   if (job.status === 'done') return 100;
@@ -72,7 +78,7 @@ function updateStage(jobId, stageId, updates = {}) {
   if (updates.percent !== undefined) stage.percent = clamp(updates.percent);
   if (updates.status === 'done') stage.percent = 100;
   if (updates.message !== undefined) job.message = String(updates.message);
-  job.updatedAt = nowIso();
+  job.updatedAt = nextIso(job.updatedAt);
   return snapshot(job);
 }
 
@@ -84,7 +90,7 @@ function updateShot(jobId, index, updates = {}) {
   if (updates.percent !== undefined) shot.percent = clamp(updates.percent);
   if (updates.status === 'completed') shot.percent = 100;
   if (updates.message !== undefined) job.message = String(updates.message);
-  job.updatedAt = nowIso();
+  job.updatedAt = nextIso(job.updatedAt);
   return snapshot(job);
 }
 
@@ -102,7 +108,7 @@ function finishJob(jobId, { status = 'done', error = null } = {}) {
       if (stage.status === 'running') stage.status = 'error';
     }
   }
-  job.updatedAt = nowIso();
+  job.updatedAt = nextIso(job.updatedAt);
   return snapshot(job);
 }
 
