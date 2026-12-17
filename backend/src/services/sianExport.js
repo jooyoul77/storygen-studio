@@ -180,7 +180,7 @@ function buildSianExport({ project, bridge, outDir, assetPaths, shortMakerDir, s
   const aspect = normalizeAspect(meta.aspect);
   const dims = ASPECTS[aspect];
   const fps = Number(meta.fps) || 30;
-  const slug = slugify(meta.slug);
+  const slug = slugify(meta.slug && meta.slug !== 'storygen_project' ? meta.slug : (meta.title || meta.slug));
   const shortDir = path.resolve(shortMakerDir || defaultShortMakerDir());
   const kitDir = path.resolve(studioKitDir || process.env.STUDIO_KIT_DIR || path.join(shortDir, 'assets', 'studio_kit'));
   const explicit = assetPaths && typeof assetPaths === 'object' && !Array.isArray(assetPaths) ? assetPaths : {};

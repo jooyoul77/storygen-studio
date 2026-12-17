@@ -80,7 +80,7 @@ function ShotGrid({ board, clips, onSelect, edit, disabled }) {
 }
 
 export default function Workspace({ board, config, clips, actions, videos, busy, voice, timeline, processing, startAt, paused,
-  planError, renderIndex, videoLoading, aspect = '9:16', progressJob = null }) {
+  planError, renderIndex, videoLoading, aspect = '9:16', progressJob = null, autopilotLoading = false }) {
   const [section, setSection] = useState('shots');
   const [grid, setGrid] = useState(false);
   const [picks, setPicks] = useState(board[0].dub?.mapping || {});
@@ -103,6 +103,8 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
       <div className="workspace-actions">
         <span className="metadata"><Icon name="clock" size={16} />{clock(total)}</span>
         {section === 'shots' && grid && <Tool icon="board" onClick={() => setGrid(false)}>한 컷 보기</Tool>}
+        <Button variant="light" disabled={busy || !board.length} loading={autopilotLoading}
+          onClick={() => actions.autopilot?.()} leftSection={<Icon name="play" />}>자동 실행</Button>
         <Button className="primary" disabled={busy || !canRender} loading={videoLoading && renderIndex === undefined}
           onClick={() => actions.render()} leftSection={<Icon name="film" />}>
           {paid ? '생성 후 합성' : '완성본 합성'}

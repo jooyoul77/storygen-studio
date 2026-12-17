@@ -31,6 +31,18 @@ export const activeProgressApi = async () => {
 };
 export const importBridgeApi = (bridge, assets) => bridgeRequest('import', { bridge, assets });
 export const exportBridgeApi = project => bridgeRequest('export', { project });
+export const exportSianApi = payload => bridgeRequest('export-sian', payload);
+const projectRequest = async (route, method = 'GET', data) => {
+  const response = await fetch(API_BASE_URL + '/projects/' + route, data === undefined ? { method } : {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || '프로젝트 요청 실패 (' + response.status + ')');
+  return result;
+};
+export const getProjectApi = async id => (await projectRequest(encodeURIComponent(id))).story;
+export const startAutopilotApi = (projectId, options = {}) => projectRequest(encodeURIComponent(projectId) + '/autopilot', 'POST', options);
+export const getAutopilotApi = async id => (await projectRequest(encodeURIComponent(id) + '/autopilot')).run;
 const bridgeRequest = async (route, data) => {
   const response = await fetch(API_BASE_URL + '/bridge/' + route, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { generateStoryboardApi, generateVideoApi, listGalleryApi, saveGalleryApi, deleteGalleryApi,
-  regenerateShotImageApi, loadConfig, previewApi, getProgressApi, importBridgeApi, exportBridgeApi } from './api';
+  regenerateShotImageApi, loadConfig, previewApi, getProgressApi, importBridgeApi, exportBridgeApi,
+  exportSianApi, startAutopilotApi, getProjectApi } from './api';
 import { ShotEditor, ClipReview, MixPanel, ready } from './Studio';
 import { exportProject, importProject, isValidDuration } from './project';
 import { voiceTimeline } from './VoiceDesk';
@@ -73,11 +74,13 @@ function App() {
   const [aspect, setAspect] = useState('9:16');
   const [projectMeta, setProjectMeta] = useState({});
   const [progressJob, setProgressJob] = useState(null);
+  const [autopilotLoading, setAutopilotLoading] = useState(false);
+  const [sianExport, setSianExport] = useState(null);
   const timeline = storyboard ? voiceTimeline(storyboard, clips) : [];
   const voice = storyboard?.[0]?.dub?.key === JSON.stringify(timeline) ? storyboard[0].dub : undefined;
   const matchesVideo = clips.length > 0 && videos.some(v => v.url === fullscreenVideo &&
     JSON.stringify(v.clipKeys) === JSON.stringify(clips.map(c => c.key)));
-  const busy = loading || videoLoading || saving;
+  const busy = loading || videoLoading || saving || autopilotLoading;
   const single = config?.imageProvider === 'minimax' && !/^MiniMax-H3-Image/i.test(config.image);
   const complete = storyboard?.every(ready);
   const library = React.useMemo(() => {
@@ -160,6 +163,28 @@ function App() {
     return () => { active = false; clearInterval(timer); };
   }, [progressJob?.id, progressJob?.status]);
 
+  useEffect(() => {
+    if (!autopilotLoading || !progressJob?.id || progressJob.status === 'running') return;
+    if (progressJob.status !== 'done' && progressJob.status !== 'error') return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        if (currentStoryId) {
+          const story = await getProjectApi(currentStoryId);
+          if (active && story?.storyboard) {
+            installBoard(story.storyboard.map((shot, index) => ({ ...shot, shot: index + 1 })));
+            setVideos(story.videos || []);
+            setDirty(false);
+          }
+        }
+        if (active) setNotice(progressJob.status === 'done' ? '자동 실행이 끝났습니다' : '자동 실행 중 오류가 있습니다');
+      } catch (err) { if (active) setError(err.message); }
+      finally { if (active) setAutopilotLoading(false); }
+    };
+    refresh();
+    return () => { active = false; };
+  }, [autopilotLoading, progressJob?.id, progressJob?.status, currentStoryId]);
+
   const returnTarget = React.useRef(null);
   useEffect(() => {
     if (editing !== null || busy || !returnTarget.current) return;
@@ -181,6 +206,8 @@ function App() {
     setAspect('9:16');
     setProjectMeta({});
     setProgressJob(null);
+    setAutopilotLoading(false);
+    setSianExport(null);
     setError(null);
     setNotice('');
     setCurrentStoryId(null);
@@ -380,6 +407,34 @@ function App() {
     finally { setSaving(false); }
   };
 
+  const downloadSianExport = async () => {
+    if (!storyboard || busy) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const id = await persist();
+      const result = await exportSianApi({ project: { id, title, style, storyboard, aspect, ...projectMeta } });
+      setSianExport(result);
+      setNotice('완제품 영상 내보내기 파일을 만들었습니다');
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  };
+
+  const startAutopilot = async () => {
+    if (!storyboard || busy) return;
+    setAutopilotLoading(true);
+    setError(null);
+    try {
+      const id = await persist();
+      const result = await startAutopilotApi(id, {});
+      setProgressJob({ id: result.jobId, kind: 'autopilot', title: '자동 실행', status: 'running', percent: 0, stages: [], shots: [] });
+      setNotice('자동 실행을 시작했습니다');
+    } catch (err) {
+      setError(err.message);
+      setAutopilotLoading(false);
+    }
+  };
+
   const openBridgeFile = async event => {
     const file = event.target.files[0];
     event.target.value = '';
@@ -420,6 +475,7 @@ function App() {
     zoom: (shot, index) => setPreviewImage({ url: shot.imageUrl, name: imageName(shot, index), alt: shot.description }),
     hold: () => saveChanges(storyboard.map(s => s.locked ? s : { ...s, mode: 'hold', cutReason: undefined })),
     dub: dub => updateShot(0, { ...storyboard[0], dub }),
+    autopilot: startAutopilot,
   };
 
   const saveRef = React.useRef();
@@ -450,6 +506,7 @@ function App() {
             <Tool icon="save" disabled={busy} label="저장" onClick={() => handleSaveStory()}>저장{dirty && <i className="dirty-dot" aria-hidden="true" />}</Tool>
             <Tool icon="download" disabled={busy} label="프로젝트 내보내기" onClick={downloadProject}><span>내보내기</span></Tool>
             <Tool icon="download" disabled={busy} label="브리지 내보내기" onClick={downloadBridge}><span>브리지</span></Tool>
+            <Tool icon="download" disabled={busy} label="완제품 영상 내보내기" onClick={downloadSianExport}><span>완제품 영상 내보내기</span></Tool>
           </> : <>
             <label className="tool asset-upload"><Icon name="up" />프로젝트 가져오기
               <input type="file" accept=".json" aria-label="프로젝트 가져오기" onChange={openProject} disabled={busy || !config} />
@@ -474,7 +531,7 @@ function App() {
       {storyboard ? <Workspace board={storyboard} startAt={startAt}
         paused={!!(settings || fullscreenVideo || showLogs || editing !== null || leaving || previewImage || reviewIndex !== null)} timeline={timeline} voice={voice} config={config} clips={clips}
         videos={videos} processing={processing} busy={busy} actions={actions} planError={planError}
-        renderIndex={renderIndex} videoLoading={videoLoading} aspect={aspect} progressJob={progressJob} /> :
+        renderIndex={renderIndex} videoLoading={videoLoading} aspect={aspect} progressJob={progressJob} autopilotLoading={autopilotLoading} /> :
         <main><Start config={config} configFailed={configFailed} stories={savedStories} galleryLoading={galleryLoading} busy={busy} loading={loading}
           onCreate={handleSubmit} onOpen={open} onRemove={setRemoving} onSample={startSample}
           onPreview={shots => { setPreviewIndex(0); setPreviewBoard(shots); }}
@@ -558,6 +615,36 @@ function App() {
           }} />}
         </Stack>}
       </Modal>
+
+    <Modal opened={!!sianExport} onClose={() => setSianExport(null)} title="완제품 영상 내보내기 준비 완료" size="lg" centered>
+      {sianExport && <Stack gap="sm">
+        <div>
+          <strong>출력 폴더</strong>
+          <p className="metadata" style={{ wordBreak: 'break-all' }}>{sianExport.manifest?.outDir}</p>
+        </div>
+        <div>
+          <strong>파일</strong>
+          <ul className="metadata" style={{ margin: 0, paddingLeft: 18 }}>
+            {Object.entries(sianExport.manifest?.files || {}).map(([key, file]) =>
+              <li key={key} style={{ wordBreak: 'break-all' }}>{key}: {file}</li>)}
+          </ul>
+        </div>
+        {sianExport.manifest?.unresolved?.length > 0 && <Alert color="yellow">
+          확인이 필요한 자산: {sianExport.manifest.unresolved.join(', ')}
+        </Alert>}
+        <div>
+          <strong>실행 명령</strong>
+          <Textarea readOnly value={sianExport.manifest?.command?.shell || ''} autosize minRows={3} />
+        </div>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={() => {
+            navigator.clipboard?.writeText(sianExport.manifest?.command?.shell || '');
+            setNotice('명령을 복사했습니다');
+          }}>명령 복사</Button>
+          <Button className="primary" onClick={() => setSianExport(null)}>닫기</Button>
+        </Group>
+      </Stack>}
+    </Modal>
 
     <Modal opened={!!previewImage} onClose={() => setPreviewImage(null)} size="85vw"
       title="화면 보기" centered>
