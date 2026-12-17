@@ -1,0 +1,253 @@
+{
+  "schema": "shots_bridge_v1",
+  "project": {
+    "slug": "sian_20261218_nasdaq",
+    "title": "간밤 나스닥 +3.99% 대반등… 엔비디아 10% 급등에 비트코인·금까지 올랐다 #나스닥 #미국증시",
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration_s": 65.0,
+    "brand": "숫자로 읽는 세상",
+    "style_lock": "Dark navy economic news short style: photorealistic editorial imagery with deep blue tones, clean cinematic lighting, high detail, no logos, no watermarks, no text, no captions.",
+    "character_lock": "캐릭터 없음. 경제 뉴스 숫자 카드·차트 도식이 화면을 구성한다."
+  },
+  "shots": [
+    {
+      "shot": 1,
+      "duration": 13.0,
+      "start": 0.0,
+      "end": 13.0,
+      "scene": "뉴욕 월가 · 증권거래소",
+      "scale": "wide",
+      "description": "훅: 간밤 뉴욕 증시 대반등. 배경은 뉴욕 월가의 석조 증권거래소 건물(생성 이미지). 화면 카드: 나스닥 종합 24,384.68 (+3.99%), S&P 500 7,182.52 (+2.99%), 다우존스 48,893.14 (+2.04%), 러셀 2000 +2.15%.",
+      "prompt": "Vertical 9:16 photorealistic editorial photograph of a grand classical stone stock exchange facade on Wall Street at dawn, tall columns and carved pediment, a large American flag hanging between the columns, soft warm morning sunlight on pale limestone, clear blue sky, low-angle establishing shot, cinematic news photography, single full-frame scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "뉴욕증시가 대반등했습니다. 나스닥은 3.99% 오른 24,384.68, S&P 500은 2.99% 오른 7,182.52입니다.",
+      "subtitle": {
+        "text": "뉴욕증시가 대반등했습니다. 나스닥은 3.99% 오른 24,384.68, S&P 500은 2.99% 오른 7,182.52입니다.",
+        "emphasis": ["3.99%", "24,384.68", "2.99%", "7,182.52"]
+      },
+      "sfx": ["impact", "whoosh", "pop"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "wall_street",
+          "assetId": "df5c9abd1dc2fc51c9325a0efd6021bc22821a361f84be2bb02b68a00dac9eb3.png"
+        }
+      ],
+      "still": {
+        "assetId": "df5c9abd1dc2fc51c9325a0efd6021bc22821a361f84be2bb02b68a00dac9eb3.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 2,
+      "duration": 11.0,
+      "start": 13.0,
+      "end": 24.0,
+      "scene": "AI·반도체 투심 회복",
+      "scale": "close",
+      "description": "왜 올랐나: AI·반도체 투심 회복. 배경은 반도체 칩과 회로 기판 매크로(생성 이미지). 화면 카드: 엔비디아 +10%대 급등, 반도체 지수 +7% 안팎. 원인 1 루트닉 미 상무장관 청문회 \"중국 직접 유입 가능성 낮다\", 원인 2 앤트로픽 170억 달러 칩 구매 논의·오라클 실적 호조.",
+      "prompt": "Vertical 9:16 macro photograph of a square semiconductor chip mounted on a dark navy circuit board, fine glowing blue circuit traces radiating outward, tiny electronic components around the die, shallow depth of field, cool blue rim light, high-detail technology editorial photo, single full-frame scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "루트닉 미 상무장관이 청문회에서 엔비디아 칩의 중국 직접 유입 가능성은 낮다고 말하자, 엔비디아가 10% 넘게 급등하며 반도체주도 뛰었습니다.",
+      "subtitle": {
+        "text": "루트닉 미 상무장관이 청문회에서 엔비디아 칩의 중국 직접 유입 가능성은 낮다고 말하자, 엔비디아가 10% 넘게 급등하며 반도체주도 뛰었습니다.",
+        "emphasis": ["엔비디아 칩", "낮다", "10% 넘게"]
+      },
+      "sfx": ["shutter", "whoosh", "ding"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "chip_wafer",
+          "assetId": "5f1e95025726d43f908aae3625a9cc1ed34c83a694aa63af48f2d9bda57edc4f.png"
+        }
+      ],
+      "still": {
+        "assetId": "5f1e95025726d43f908aae3625a9cc1ed34c83a694aa63af48f2d9bda57edc4f.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 3,
+      "duration": 10.5,
+      "start": 24.0,
+      "end": 34.5,
+      "scene": "과매도 반등 · VIX",
+      "scale": "wide",
+      "description": "과매도 반등: 공포지수 VIX 급락. 배경은 뉴욕 증시 거래소(생성 이미지). 화면 카드: VIX 변동성 지수 20.41 (−14.14%) 하락 라인 차트, 나스닥100 고점 대비 −15%, 엔비디아 고점 대비 −50%.",
+      "prompt": "Vertical 9:16 photorealistic photograph of a busy New York stock exchange trading floor, traders walking between desks, giant curved display boards glowing with red and green market charts, cool cyan ambient light, deep navy shadows, slight motion blur, cinematic news editorial photo, single full-frame scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "그동안 시장은 과매도였습니다. 나스닥100은 고점 대비 15%, 엔비디아는 50% 빠졌고, 공포지수도 14% 넘게 떨어졌습니다.",
+      "subtitle": {
+        "text": "그동안 시장은 과매도였습니다. 나스닥100은 고점 대비 15%, 엔비디아는 50% 빠졌고, 공포지수도 14% 넘게 떨어졌습니다.",
+        "emphasis": ["과매도", "15%", "50%", "14% 넘게"]
+      },
+      "sfx": ["pop", "ding", "boing"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "trading_floor",
+          "assetId": "5fbc02f103170e00a6d70cba3e5a1f07ab851a7293106066166b735ead9b1509.png"
+        }
+      ],
+      "still": {
+        "assetId": "5fbc02f103170e00a6d70cba3e5a1f07ab851a7293106066166b735ead9b1509.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 4,
+      "duration": 7.5,
+      "start": 34.5,
+      "end": 42.0,
+      "scene": "위험·안전자산 동반 상승",
+      "scale": "medium",
+      "description": "위험·안전자산 동반 상승: 비트코인·금·원유. 실제 영상은 비트코인·금괴·유전 펌프 세 생성 이미지를 나란히 붙인 상단 스트립. 화면 카드: 비트코인 $45,906.49 (+4.36%), 금 $3,728.20 (+2.46%), WTI 원유 $80.69 (+3.00%). '달러 약세 + 위험 선호 = 동반 강세' 도식.",
+      "prompt": "Vertical 9:16 photorealistic still life on a dark slate surface, a stack of shiny gold bars in the foreground, a physical gold bitcoin coin standing upright beside them, an oil pump jack silhouette against an orange sunset sky in the background, warm golden light, shallow depth of field, cohesive full-frame editorial photo, single scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "비트코인도 4.36% 올라 45,906달러, 금과 원유도 동반 상승했습니다.",
+      "subtitle": {
+        "text": "비트코인도 4.36% 올라 45,906달러, 금과 원유도 동반 상승했습니다.",
+        "emphasis": ["4.36%", "45,906달러", "동반 상승"]
+      },
+      "sfx": ["whoosh", "coin"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "prop",
+          "id": "bitcoin_coin",
+          "assetId": "daa4cf3d4ed8d1d241d60b245140661a5bcfef09ef58f6380fb4e646f528d1cf.png"
+        },
+        {
+          "slot": "S2",
+          "kind": "prop",
+          "id": "gold_bars",
+          "assetId": "09a956f69757a29b9b66448c5a600e3cc01b973a85415af5f923ae57e5027259.png"
+        },
+        {
+          "slot": "S3",
+          "kind": "prop",
+          "id": "oil_pump",
+          "assetId": "034bf5fa7410a8de190d6f4aa20783c31bc6a3ed46d6d4555fce31252bd3a92d.png"
+        }
+      ],
+      "still": {
+        "assetId": "daa4cf3d4ed8d1d241d60b245140661a5bcfef09ef58f6380fb4e646f528d1cf.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 5,
+      "duration": 7.5,
+      "start": 42.0,
+      "end": 49.5,
+      "scene": "한국 시장 · 서울",
+      "scale": "wide",
+      "description": "한국 시장: 코스피·원/달러 환율. 배경은 서울 도심과 한강 스카이라인(생성 이미지). 화면 카드: 코스피(전일 종가) 5,153.66 (+2.26%), 원·달러 환율 1,340.62원. 오늘의 관전 포인트: 미국 반도체·AI 급등 → 국내 반도체 대형주 수급, 원·달러 1,340원대 → 외국인 수급·수입 물가.",
+      "prompt": "Vertical 9:16 photorealistic aerial photograph of the Seoul skyline at dusk, the Han River curving past dense high-rise towers and a long bridge, soft pink and lavender evening sky, city lights beginning to glow, calm wide establishing view, single full-frame scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "코스피는 전일 5,153.66으로 마감했고, 원·달러 환율은 1,340.62원입니다.",
+      "subtitle": {
+        "text": "코스피는 전일 5,153.66으로 마감했고, 원·달러 환율은 1,340.62원입니다.",
+        "emphasis": ["5,153.66", "1,340.62원"]
+      },
+      "sfx": ["pop", "ding"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "seoul_skyline",
+          "assetId": "2f1df26bde0cc55ea04267123e20c9d48f410d1a7594093af1c53bb0d74a25f0.png"
+        }
+      ],
+      "still": {
+        "assetId": "2f1df26bde0cc55ea04267123e20c9d48f410d1a7594093af1c53bb0d74a25f0.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 6,
+      "duration": 10.0,
+      "start": 49.5,
+      "end": 59.5,
+      "scene": "오늘 아침 체크 2가지",
+      "scale": "medium",
+      "description": "오늘 아침 체크할 것 2가지. 배경은 창가 트레이딩 데스크(생성 이미지, 어둡게 흐린 배경). 카드 ① AI·반도체 주도주 수급 — 엔비디아 급등이 이어질지, 마이크론 실적이 변수 ② 금·유가·비트코인 동반 강세 — 환율 1,340원대와 물가 확인. 결론 카드: 'AI 투심 회복, 수급은 계속될까'. 투자 권유 아님 문구 포함.",
+      "prompt": "Vertical 9:16 photorealistic photograph of a tidy wooden trading desk beside a bright window, open laptop showing a rising stock chart, ceramic coffee cup, open notebook with pen, smartphone, small potted plant on the sill, warm morning daylight, single full-frame scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "오늘 아침 체크할 것 두 가지. 첫째, AI 반도체 주도주 수급과 마이크론 실적. 둘째, 금·유가·비트코인과 환율·물가입니다.",
+      "subtitle": {
+        "text": "오늘 아침 체크할 것 두 가지. 첫째, AI 반도체 주도주 수급과 마이크론 실적. 둘째, 금·유가·비트코인과 환율·물가입니다.",
+        "emphasis": ["두 가지", "AI·반도체", "환율·물가"]
+      },
+      "sfx": ["impact_low", "pop"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "trading_desk",
+          "assetId": "22950d36bbddad67007d2be13385164afdb9fd6ae8cd4c069ba0b562181b80df.png"
+        }
+      ],
+      "still": {
+        "assetId": "22950d36bbddad67007d2be13385164afdb9fd6ae8cd4c069ba0b562181b80df.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    },
+    {
+      "shot": 7,
+      "duration": 5.5,
+      "start": 59.5,
+      "end": 65.0,
+      "scene": "댓글 질문 · CTA",
+      "scale": "medium",
+      "description": "고정 CTA: 간밤 대반등, 오늘도 이어질까요? 배경은 트레이딩 데스크(생성 이미지, 어둡게 흐린 배경). 카드 ① 오늘 국내 증시 — 미국 반도체·AI 강세가 이어질지, 코스피 5,153.66·환율 1,340.62원 ② 비트코인·금·유가 — 같이 오른 자산, 계속 갈까요. '숫자로 읽는 세상' 브랜드와 구독·댓글 버튼, '여러분의 생각을 댓글로 남겨 주세요'.",
+      "prompt": "Vertical 9:16 photorealistic photograph of a tidy wooden trading desk at night, laptop screen glowing with a stock chart in a dark room, coffee cup, notebook and smartphone softly out of focus, warm lamp glow against deep blue shadows, quiet evening mood, single full-frame scene",
+      "motion": { "kind": "kenburns", "preset": "push_in" },
+      "mode": "hold",
+      "speaker": "narrator",
+      "line": "간밤 대반등, 오늘 우리 증시에도 이어질까요? 여러분의 생각을 댓글로 남겨 주세요.",
+      "subtitle": {
+        "text": "간밤 대반등, 오늘 우리 증시에도 이어질까요? 여러분의 생각을 댓글로 남겨 주세요.",
+        "emphasis": ["댓글로"]
+      },
+      "sfx": ["ding", "pop"],
+      "references": [
+        {
+          "slot": "S1",
+          "kind": "scene",
+          "id": "trading_desk",
+          "assetId": "22950d36bbddad67007d2be13385164afdb9fd6ae8cd4c069ba0b562181b80df.png"
+        }
+      ],
+      "still": {
+        "assetId": "22950d36bbddad67007d2be13385164afdb9fd6ae8cd4c069ba0b562181b80df.png",
+        "source": "upload"
+      },
+      "visual": { "kind": "still" }
+    }
+  ]
+}
