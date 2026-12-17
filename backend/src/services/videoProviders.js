@@ -85,7 +85,7 @@ const pollOperationVertex = async (name, modelId, maxAttempts = 120, delayMs = 1
     });
 
     if (!res.ok) {
-      if (res.status < 500 && res.status !== 429) throw new Error('Vertex 查询失败 (' + res.status + ')');
+      if (res.status < 500 && res.status !== 429) throw new Error('Vertex 조회에 실패했습니다 (' + res.status + ')');
       await new Promise((r) => setTimeout(r, delayMs));
       continue;
     }
@@ -260,12 +260,12 @@ const deleteMiniMaxVideoTask = async (taskId) => {
 const pollMiniMaxVideoTask = async (taskId, maxAttempts = 60, delayMs = 10000) => {
   for (let i = 0; i < maxAttempts; i++) {
     const json = await queryMiniMaxVideoTask(taskId);
-    if (json.base_resp?.status_code || !json.task) throw new Error('MiniMax 查询未返回任务，请检查授权和任务有效期');
+    if (json.base_resp?.status_code || !json.task) throw new Error('MiniMax 조회가 작업을 반환하지 않았습니다. 인증과 작업 유효 기간을 확인하세요');
     const task = json.task;
     const status = String(task.status || '').toLowerCase();
     if (['succeeded', 'success', 'completed'].includes(status)) {
       const url = task?.content?.url || task?.content?.[0]?.url || task?.content?.[0]?.video_url?.url;
-      if (!url) throw new TerminalFailure('MiniMax 未返回视频');
+      if (!url) throw new TerminalFailure('MiniMax이 영상을 반환하지 않았습니다');
       return url;
     }
     if (['failed', 'fail', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)) {
@@ -314,7 +314,7 @@ async function submit(plan) {
     input.firstFrame = null;
   }
   const id = provider === 'minimax' ? await createMiniMaxVideoTask(input) : await startVideoJobVertex(input);
-  if (!id) throw new Error('视频服务未返回任务 ID');
+  if (!id) throw new Error('영상 서비스가 작업 ID를 반환하지 않았습니다');
   return id;
 }
 
@@ -323,12 +323,12 @@ async function download(plan, taskId) {
   if (plan.provider === 'minimax') {
     const url = await pollMiniMaxVideoTask(taskId);
     const res = await fetch(url);
-    if (!res.ok) throw new Error('下载视频失败 (' + res.status + ')');
+    if (!res.ok) throw new Error('영상을 내려받지 못했습니다 (' + res.status + ')');
     return Buffer.from(await res.arrayBuffer());
   }
   const result = await pollOperationVertex(taskId, plan.model);
   const data = result.response?.videos?.[0]?.bytesBase64Encoded;
-  if (!data) throw new TerminalFailure('Vertex 未返回视频数据，请检查内容过滤和存储配置');
+  if (!data) throw new TerminalFailure('Vertex가 영상 데이터를 반환하지 않았습니다. 콘텐츠 필터와 저장 설정을 확인하세요');
   return Buffer.from(data, 'base64');
 }
 

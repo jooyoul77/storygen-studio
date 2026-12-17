@@ -100,7 +100,7 @@ test('Grok uploads only selected references and stores generated, edited and mul
     };
     assert.deepEqual(await images.generateImage({ prompt: 'A letter', references }), first);
   }
-  await assert.rejects(grok.download('https://untrusted.example/clip'), /媒体地址/);
+  await assert.rejects(grok.download('https://untrusted.example/clip'), /미디어 주소/);
 });
 
 test('Grok flow retains a submitted job across a poll failure and downloads without API credentials', async () => {
@@ -139,7 +139,7 @@ test('Grok flow retains a submitted job across a poll failure and downloads with
   process.env.XAI_VIDEO_GENERATE_AUDIO = 'false';
   assert.notEqual(video.preview(board)[0].key, key);
   process.env.XAI_VIDEO_RESOLUTION = '1080p';
-  assert.throws(() => video.preview(board), /首尾帧/);
+  assert.throws(() => video.preview(board), /앞뒤 프레임/);
   assert.equal(video.preview([{ ...board[0], mode: 'cut' }, board[1]])[0].resolution, '1080p');
   delete process.env.XAI_VIDEO_RESOLUTION;
   delete process.env.XAI_VIDEO_GENERATE_AUDIO;
@@ -161,7 +161,7 @@ test('Grok terminal outcomes clear the job ID without downloading rejected media
   };
   await assert.rejects(video.render(rejected, { index: 0 }), /generation failed$/);
   assert.equal(video.preview(rejected)[0].status, 'new');
-  await assert.rejects(video.render(rejected, { index: 0 }), /未通过内容审核/);
+  await assert.rejects(video.render(rejected, { index: 0 }), /콘텐츠 검수/);
   assert.equal(video.preview(rejected)[0].status, 'new');
   assert.equal(jobs, 2);
 });

@@ -59,12 +59,12 @@ async function download(url, env = process.env) {
   const target = new URL(url);
   const trusted = target.origin === new URL(getConfig(env).baseUrl).origin;
   if (!trusted && (target.protocol !== 'https:' || !/\.(x\.ai|grok\.com)$/.test(target.hostname))) {
-    throw new Error('Grok 返回了不受信任的媒体地址');
+    throw new Error('Grok가 신뢰할 수 없는 미디어 주소를 반환했습니다');
   }
   const response = await fetch(target.href, { redirect: 'error', signal: AbortSignal.timeout(180000) });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error('Grok 媒体下载失败 (' + response.status + ')');
+    throw new Error('Grok 미디어를 내려받지 못했습니다 (' + response.status + ')');
   }
   return Buffer.from(await response.arrayBuffer());
 }

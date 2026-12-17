@@ -68,29 +68,29 @@ export default function Player({ board, clips = [], voice, index, select, previe
     seek(Math.min(board.length - 1, Math.max(0, n)));
     requestAnimationFrame(() => selected.current?.focus({ preventScroll: true }));
   };
-  return <section className="player" aria-label="画面预览">
+  return <section className="player" aria-label="화면 미리보기">
     {voiceUrl && <audio preload="metadata" ref={sound} muted={muted} src={voiceUrl} />}
     <div className="stage" style={{ aspectRatio: aspect === '16:9' ? '16 / 9' : '9 / 16' }}>
-      {ready(shot) ? <button type="button" className="stage-frame" aria-label={playing ? '暂停画面' : onZoom ? '放大当前画面' : '继续预演'}
+      {ready(shot) ? <button type="button" className="stage-frame" aria-label={playing ? '화면 일시정지' : onZoom ? '현재 화면 크게 보기' : '미리보기 계속'}
         onClick={() => playing ? setPlaying(false) : onZoom ? onZoom(shot, index) : setPlaying(canPlay)}>
         <img src={shot.imageUrl} alt={shot.description} />
       </button> : <button type="button" className="empty-shot is-draft" disabled={disabled || shot.locked} onClick={edit}>
         <span><Icon name="photo" size={32} /></span>
-        <strong>{processing === index ? '正在生成画面…' : '添加镜头画面'}</strong>
-        <span>{shot.error || '点击编辑分镜或上传图片'}</span>
+        <strong>{processing === index ? '화면을 생성하는 중…' : '컷 화면 추가'}</strong>
+        <span>{shot.error || '컷을 편집하거나 이미지를 업로드하세요'}</span>
       </button>}
       <span className="stage-number">{pad(index + 1)} / {pad(board.length)}</span>
       {playing && shot.speaker !== 'silent' && shot.line && <span className="subtitle">{shot.line}</span>}
-      {onZoom && ready(shot) && <Tool className="stage-zoom" label="放大画面" icon="expand"
+      {onZoom && ready(shot) && <Tool className="stage-zoom" label="화면 크게 보기" icon="expand"
         onClick={() => { setPlaying(false); onZoom(shot, index); }} />}
     </div>
     <div className="transport">
-      <Tool icon="left" label="上一镜" disabled={!index} onClick={() => seek(index - 1)} />
-      <Tool label={playing ? '暂停预演' : '播放预演'} icon={playing ? 'pause' : 'play'} disabled={!canPlay}
+      <Tool icon="left" label="이전 컷" disabled={!index} onClick={() => seek(index - 1)} />
+      <Tool label={playing ? '미리보기 일시정지' : '미리보기 재생'} icon={playing ? 'pause' : 'play'} disabled={!canPlay}
         className="play-button" onClick={() => setPlaying(v => !v)} />
-      <Tool icon="forward" label="下一镜" disabled={index === board.length - 1} onClick={() => seek(index + 1)} />
+      <Tool icon="forward" label="다음 컷" disabled={index === board.length - 1} onClick={() => seek(index + 1)} />
       <span className="time">{clock(position)}</span>
-      <input type="range" min={0} max={total} step={0.1} value={position} aria-label="预演进度"
+      <input type="range" min={0} max={total} step={0.1} value={position} aria-label="미리보기 진행"
         aria-valuetext={clock(position)} style={{ '--progress': (position / total * 100) + '%' }}
         onChange={e => {
           const p = Number(e.target.value);
@@ -99,15 +99,15 @@ export default function Player({ board, clips = [], voice, index, select, previe
           setElapsed(p - starts[n]);
         }} />
       <span className="time end">{clock(total)}</span>
-      {voice && <Tool label={muted ? '开启配音' : '关闭配音'} icon="voice" aria-pressed={!muted} onClick={() => setMuted(v => !v)} />}
+      {voice && <Tool label={muted ? '음성 켜기' : '음성 끄기'} icon="voice" aria-pressed={!muted} onClick={() => setMuted(v => !v)} />}
     </div>
-    {audioError && <p className="issue">配音未能播放，请检查音轨或重新生成配音。</p>}
-    <div className="row strip-title"><strong>镜头序列</strong>
-      {onGrid && <Tool icon="grid" onClick={onGrid}>网格视图</Tool>}
+    {audioError && <p className="issue">음성을 재생하지 못했습니다. 음원을 확인하거나 녹음을 다시 생성하세요.</p>}
+    <div className="row strip-title"><strong>컷 순서</strong>
+      {onGrid && <Tool icon="grid" onClick={onGrid}>격자 보기</Tool>}
     </div>
-    <div className="filmstrip" role="group" aria-label="镜头序列" onKeyDown={navigate}>
+    <div className="filmstrip" role="group" aria-label="컷 순서" onKeyDown={navigate}>
       {board.map((s, i) => <button type="button" key={i} ref={index === i ? selected : null}
-        className="frame" aria-label={'镜头 ' + (i + 1) + '，' + durations[i] + ' 秒，' + s.description}
+        className="frame" aria-label={'컷 ' + (i + 1) + ', ' + durations[i] + '초, ' + s.description}
         aria-pressed={index === i} tabIndex={index === i ? 0 : -1} onClick={() => seek(i)}>
         {ready(s) ? <img src={s.imageUrl} alt="" /> : <Icon name="photo" size={23} />}
         {s.locked && <span className="frame-lock"><Icon name="lock" size={14} /></span>}

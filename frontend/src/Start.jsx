@@ -5,21 +5,21 @@ import { References, ready } from './Studio';
 import { Icon, Tool, clock, durationOf, pad } from './Controls';
 
 const example = [
-  ['窗前的来信', '两个机器人在灯塔收到一封信。', 'narrator', '那天，灯塔收到了一封没有地址的信。', 'wide', 4],
-  ['交给你', '小橙把信递给小蓝。', '小橙', '小蓝，你来拆吧。说不定，是星星寄来的呢。', 'medium', 6],
-  ['信纸上的星光', '只有小蓝出镜，打开信纸看见一颗发光的星。', '小蓝', '小橙，快看！真的是一颗星星！', 'close', 6],
-  ['回信', '两个机器人望向窗外的星星。', 'narrator', '原来，夜空也会给守灯人回信。', 'wide', 4],
+  ['창가의 편지', '두 로봇이 등대에서 편지 한 통을 받는다.', 'narrator', '그날, 등대에 주소도 없는 편지가 도착했다.', 'wide', 4],
+  ['네가 열어', '주황이가 파랑이에게 편지를 건넨다.', '주황이', '파랑아, 네가 열어 봐. 어쩌면 별이 보낸 편지일지도 몰라.', 'medium', 6],
+  ['편지지 위의 별빛', '파랑이만 나와서 편지를 펼치자 빛나는 별이 보인다.', '파랑이', '주황이, 빨리 봐! 진짜 별이야!', 'close', 6],
+  ['답장', '두 로봇이 창밖의 별을 바라본다.', 'narrator', '밤하늘도 등대지기에게 답장을 보내 주는 걸까.', 'wide', 4],
 ];
 const lighthouse = {
-  title: '灯塔来信', style: '电影感手工微缩模型，旧黄铜与搪瓷，深蓝暮色，温暖灯光，9:16 세로',
+  title: '등대의 편지', style: '영화 같은 수제 미니어처 모델, 오래된 황동과 에나멜, 짙은 남색 황혼, 따뜻한 조명, 9:16 세로',
   storyboard: example.map(([description, prompt, speaker, line, scale, duration], i) => ({
     shot: i + 1, description, prompt, speaker, line, scale, duration, shotStory: prompt,
-    scene: '灯塔', mode: 'hold', imageUrl: '/lighthouse/' + pad(i + 1) + '.webp', status: 'ready',
+    scene: '등대', mode: 'hold', imageUrl: '/lighthouse/' + pad(i + 1) + '.webp', status: 'ready',
   })),
 };
 const landscape = {
-  title: '山海之间',
-  storyboard: ['城市仰角', '山间星轨', '破晓的海面', '湖边远眺'].map((description, i) => ({
+  title: '산과 바다 사이',
+  storyboard: ['도시 올려다보기', '산등성이의 별 궤적', '새벽의 바다', '호숫가 먼 곳'].map((description, i) => ({
     shot: i + 1, description, prompt: description, shotStory: description, line: '', speaker: 'silent', scale: 'wide', imageUrl: '/images/shot' + (i + 1) + '.jpg', duration: 6,
   })),
 };
@@ -30,15 +30,15 @@ export async function exampleBoard(sample) {
   for (const shot of sample.storyboard) {
     if (!uploads.has(shot.imageUrl)) {
       const response = await fetch(shot.imageUrl);
-      if (!response.ok) throw new Error('示例图片读取失败，请刷新后重试');
+      if (!response.ok) throw new Error('예시 이미지를 읽지 못했습니다. 새로고침한 뒤 다시 시도하세요');
       uploads.set(shot.imageUrl, await uploadImage(await response.blob()));
     }
     storyboard.push({ ...shot, ...uploads.get(shot.imageUrl), status: 'ready', mode: 'hold' });
   }
   if (sample === lighthouse) {
     const refs = [
-      { name: '小橙', kind: 'character', traits: '仅取左侧高个子橙色机器人，双眼、白珠天线、绿围巾。' },
-      { name: '小蓝', kind: 'character', traits: '蓝绿色方头机器人，单个琥珀镜头、圆铜耳。' },
+      { name: '주황이', kind: 'character', traits: '왼쪽의 키 큰 주황색 로봇만 사용. 두 눈, 흰 구슬 안테나, 초록 목도리.' },
+      { name: '파랑이', kind: 'character', traits: '청록색 네모 머리 로봇, 호박색 렌즈 하나, 둥근 구리 귀.' },
     ].map((ref, i) => {
       const { assetId, imageUrl } = storyboard[i * 2];
       return { ...ref, assetId, imageUrl };
@@ -54,31 +54,31 @@ function Feature({ story, sample, useTemplate, onOpen, onRemove, onPreview, busy
   const index = Math.min(active, shots.length - 1);
   const shot = shots[index];
   const playable = shots.every(ready);
-  return <section className="feature" aria-label={sample ? '示例预览' : '最近项目'}>
+  return <section className="feature" aria-label={sample ? '예시 미리보기' : '최근 프로젝트'}>
     <div className="row heading-row">
-      <h2>{sample ? '示例预览' : '最近项目'}</h2>
-      {!sample && <Tool icon="trash" label={'删除项目 ' + story.title} disabled={busy} onClick={() => onRemove(story)} />}
+      <h2>{sample ? '예시 미리보기' : '최근 프로젝트'}</h2>
+      {!sample && <Tool icon="trash" label={'프로젝트 삭제 ' + story.title} disabled={busy} onClick={() => onRemove(story)} />}
     </div>
     <div className="cover">
-      {ready(shot) ? <img src={shot.imageUrl} alt={shot.description || '项目封面'} /> :
-        <div className="placeholder"><Icon name="photo" size={32} />待添加画面</div>}
+      {ready(shot) ? <img src={shot.imageUrl} alt={shot.description || '프로젝트 표지'} /> :
+        <div className="placeholder"><Icon name="photo" size={32} />화면을 추가하세요</div>}
       <div className="cover-footer">
-        {playable && <Tool icon="play" label="预演项目" onClick={() => onPreview(shots)}>预演</Tool>}
+        {playable && <Tool icon="play" label="프로젝트 미리보기" onClick={() => onPreview(shots)}>미리보기</Tool>}
         <span>{pad(index + 1)} / {pad(shots.length)}</span>
       </div>
     </div>
-    <div className="cover-strip" aria-label="选择预览镜头">
-      {shots.map((s, i) => <button type="button" key={i} aria-label={'预览镜头 ' + (i + 1)} aria-pressed={i === index}
+    <div className="cover-strip" aria-label="미리 볼 컷 선택">
+      {shots.map((s, i) => <button type="button" key={i} aria-label={'컷 미리보기 ' + (i + 1)} aria-pressed={i === index}
         onClick={() => setActive(i)}>{ready(s) ? <img src={s.imageUrl} alt="" /> : pad(i + 1)}</button>)}
     </div>
     <div className="row feature-footer">
       <div className="shrink">
         <h3 title={story.title}>{story.title}</h3>
-        <div className="metadata">{shots.length} 镜 · {clock(durationOf(shots))}
-          {story.videos?.length ? ' · ' + story.videos.length + ' 版成片' : ''}</div>
+        <div className="metadata">{shots.length}컷 · {clock(durationOf(shots))}
+          {story.videos?.length ? ' · 완성본 ' + story.videos.length + '개' : ''}</div>
       </div>
       {(!sample || useTemplate) && <button type="button" className="secondary continue" disabled={busy} onClick={() => onOpen(story, index)}>
-        {sample ? '使用示例' : '继续编辑'} <Icon name="next" size={16} /></button>}
+        {sample ? '예시 사용' : '이어서 편집'} <Icon name="next" size={16} /></button>}
     </div>
   </section>;
 }
@@ -108,7 +108,7 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
   } : selected;
   const recent = !demo && stories[0];
   const featured = recent || template;
-  const error = manual && source.trim() && !validCount ? '请写 2 至 12 行，每行对应一个镜头。' : '';
+  const error = manual && source.trim() && !validCount ? '2~12줄로 작성하세요. 한 줄이 한 컷입니다.' : '';
   const submit = event => {
     event.preventDefault();
     if (busy || uploading || !config) return;
@@ -116,18 +116,18 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
     if (validCount && source.trim()) onCreate(n);
   };
   const fill = () => update({ source: manual ? example.map(([, beat, name, line]) =>
-    beat + '｜' + (name === 'narrator' ? '旁白' : name) + '｜' + line).join('\n') : '小橙和小蓝在灯塔里收到一封来自星星的信。', target: '' });
+    beat + '｜' + (name === 'narrator' ? '해설' : name) + '｜' + line).join('\n') : '주황이와 파랑이가 등대에서 별이 보낸 편지를 받는다.', target: '' });
   const selectedStyle = presets.find(p => p.value === style);
-  const modes = config?.demo ? [] : [['ai', 'AI 分镜']];
-  modes.push(['manual', '手写分镜'], ['sample', '示例项目']);
+  const modes = config?.demo ? [] : [['ai', 'AI 스토리보드']];
+  modes.push(['manual', '직접 작성'], ['sample', '예시 프로젝트']);
   return <>
     <div className="launch" data-empty={!source.trim() && !demo}>
       <section className="composer">
         {recent && <button type="button" className="quick-open" disabled={busy || !config}
-          onClick={() => onOpen(recent)} aria-label={'打开最近项目 ' + recent.title}>
+          onClick={() => onOpen(recent)} aria-label={'최근 프로젝트 열기 ' + recent.title}>
           {ready(recent.storyboard[0]) ? <img src={recent.storyboard[0].imageUrl} alt="" /> : <Icon name="film" />}
-          <span><small>最近项目 · {recent.storyboard.length} 镜</small><strong>{recent.title}</strong></span>
-          <span>继续编辑<Icon name="next" size={16} /></span>
+          <span><small>최근 프로젝트 · {recent.storyboard.length}컷</small><strong>{recent.title}</strong></span>
+          <span>이어서 편집<Icon name="next" size={16} /></span>
         </button>}
         <div className="row heading-row">
           <h1>새 프로젝트</h1>
@@ -135,7 +135,7 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
         </div>
         {config ? <form onSubmit={submit}>
           <fieldset disabled={busy}>
-            <div className="segmented" role="group" aria-label="创作方式">
+            <div className="segmented" role="group" aria-label="만들기 방식">
               {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value}
                 onClick={() => update({ mode: value, target: '' })}>{label}</button>)}
             </div>
@@ -143,7 +143,7 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
               {[lighthouse, landscape].map((item, i) => <button type="button" key={item.title} aria-pressed={item === selected}
                 onClick={() => update({ sample: i === 0 ? 'lighthouse' : 'landscape' })}>
                 <img src={item.storyboard[0].imageUrl} alt="" />
-                <span>{item.title}<small>{item === landscape ? '4 张画面 · 可循环' : '4 镜 · ' + clock(durationOf(item.storyboard))}</small></span>
+                <span>{item.title}<small>{item === landscape ? '4장 이미지 · 반복 가능' : '4컷 · ' + clock(durationOf(item.storyboard))}</small></span>
                 {item === selected && <Icon name="check" />}
               </button>)}
               {customSample && <div className="form-controls">
@@ -152,21 +152,21 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
                 <NumberInput label="컷 길이(초)" min={1} max={15} step={0.5} decimalScale={1} value={Number(sampleDuration)}
                   onChange={value => update({ sampleDuration: String(value === '' ? 6 : value) })} />
               </div>}
-              <p>从现有画面开始，自由修改镜头、配音和剪辑。示例不会覆盖已保存的项目。</p>
+              <p>준비된 화면에서 시작해 컷, 녹음, 편집을 자유롭게 고치세요. 예시는 저장된 프로젝트를 덮어쓰지 않습니다.</p>
             </div> : <>
               <div className="compose-text">
                 <div className="row field-head">
-                  <label htmlFor="script">{manual ? '分镜脚本' : '故事描述'}</label>
-                  {!source.trim() && <button type="button" className="text-action" onClick={fill}>填入示例</button>}
-                  {source.trim() && <span>{manual ? lines + ' 镜' : source.trim().length + ' 字'}</span>}
+                  <label htmlFor="script">{manual ? '스토리보드 대본' : '이야기 설명'}</label>
+                  {!source.trim() && <button type="button" className="text-action" onClick={fill}>예시 채우기</button>}
+                  {source.trim() && <span>{manual ? lines + '컷' : source.trim().length + '자'}</span>}
                 </div>
                 <textarea id="script" required aria-describedby="script-help" aria-invalid={!!error} rows={6}
-                  placeholder={manual ? '每行一个镜头，例如\n雨停了，码头的灯依次亮起。\n女孩撑起透明伞，向远处的船挥手。' :
-                    '写下一个故事，或按镜头分行，让 AI 安排景别、运镜与台词。'}
+                  placeholder={manual ? '한 줄에 한 컷, 예:\n비가 그치고 부두의 불이 차례로 켜진다.\n소녀가 투명 우산을 피고 먼 배를 향해 손을 흔든다.' :
+                    '이야기를 쓰거나 컷별로 줄을 나누면 AI가 화면 크기, 카메라 움직임, 대사를 배치합니다.'}
                   value={source} onChange={e => update({ source: e.target.value,
                     ...(manual && e.target.value.split(/\r?\n/).filter(s => s.trim()).length !== lines ? { target: '' } : {}) })} />
                 <p id="script-help" className={error ? 'issue' : ''}>
-                  {error || (manual ? '每行一镜，支持「画面｜角色｜台词」，可写 2 到 12 镜。' : '每行一镜且行数和镜头数相同时，保留事件顺序。')}
+                  {error || (manual ? '한 줄에 한 컷. 「화면｜역할｜대사」 형식으로 2~12컷까지 쓸 수 있습니다.' : '한 줄에 한 컷이고 줄 수와 컷 수가 같으면 사건 순서를 그대로 지킵니다.')}
                 </p>
               </div>
               <div className="form-controls">
@@ -184,52 +184,52 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
                   onChange={val => update({ aspect: val })} />
               </div>
               <details className="options">
-                <summary><Icon name="settings" />画面风格与参考图
-                  <span>{selectedStyle?.label}{refs.length ? ' · ' + refs.length + ' 张' : ''}</span><Icon name="down" size={16} /></summary>
+                <summary><Icon name="settings" />화면 스타일과 참조 이미지
+                  <span>{selectedStyle?.label}{refs.length ? ' · ' + refs.length + '장' : ''}</span><Icon name="down" size={16} /></summary>
                 <div className="option-fields">
-                  <Select label="画面风格" data={presets.map(p => ({ value: p.value, label: p.label }))} value={style}
+                  <Select label="화면 스타일" data={presets.map(p => ({ value: p.value, label: p.label }))} value={style}
                     allowDeselect={false} disabled={busy} onChange={val => update({ style: val })} />
-                  {style === 'custom' && <TextInput label="风格描述" value={custom} onChange={e => update({ custom: e.target.value })} />}
+                  {style === 'custom' && <TextInput label="스타일 설명" value={custom} onChange={e => update({ custom: e.target.value })} />}
                   <References define onBusy={setUploading} value={refs} onChange={v => update({ refs: v })} library={library} single={single} disabled={busy} />
                 </div>
               </details>
               {!manual && config.imageAvailable && <label className="inline-check"><input type="checkbox" checked={planOnly}
-                onChange={e => update({ planOnly: e.target.checked })} /> 先审剧本，暂不生图</label>}
+                onChange={e => update({ planOnly: e.target.checked })} /> 대본 먼저 검토, 이미지는 나중에</label>}
             </>}
             <div className="submit-row">
               <span className="metadata" role="status">{loading
-                ? (demo ? '正在载入示例…' : manual ? '正在创建分镜…' : '正在生成分镜，请保持页面打开…')
-                : (manual ? '手写模式 · 本地创建' : demo ? '内置素材 · 无需密钥' : config.text)}</span>
+                ? (demo ? '예시를 불러오는 중…' : manual ? '스토리보드를 만드는 중…' : '스토리보드를 생성하는 중입니다. 페이지를 닫지 마세요…')
+                : (manual ? '직접 작성 · 로컬 생성' : demo ? '내장 소재 · 키 필요 없음' : config.text)}</span>
               <Button type="submit" className="primary" size="md" loading={loading}
                 disabled={busy || uploading || !sampleValid || (!demo && (!source.trim() || !validCount))} rightSection={<Icon name="next" />}>
-                {demo ? '载入示例分镜' : manual ? '创建分镜' : planOnly || !config.imageAvailable ? '生成分镜草稿' : '生成分镜和图片（可能计费）'}
+                {demo ? '예시 스토리보드 불러오기' : manual ? '스토리보드 만들기' : planOnly || !config.imageAvailable ? '스토리보드 초안 생성' : '스토리보드와 이미지 생성(요금 발생 가능)'}
               </Button>
             </div>
           </fieldset>
         </form> : configFailed ? <div className="compose-text">
-          <div className="field-head"><label htmlFor="offline-script">分镜脚本</label></div>
-          <textarea id="offline-script" rows={6} placeholder="每行一个镜头" aria-describedby="offline-help"
+          <div className="field-head"><label htmlFor="offline-script">스토리보드 대본</label></div>
+          <textarea id="offline-script" rows={6} placeholder="한 줄에 한 컷" aria-describedby="offline-help"
             value={source} onChange={e => update({ source: e.target.value, mode: 'manual', target: '' })} />
-          <p id="offline-help">可以先写脚本，重新连接后再创建分镜。文字暂存在当前页面，请勿刷新。</p>
+          <p id="offline-help">먼저 대본을 써 두고 다시 연결되면 스토리보드를 만들 수 있습니다. 글이 현재 페이지에만 있으니 새로고침하지 마세요.</p>
         </div> : <Skeleton h={330} />}
       </section>
       {galleryLoading ? <Skeleton h={400} /> : <Feature key={featured.id || featured.title} story={featured} sample={!featured.id} useTemplate={!demo}
         busy={busy || !config} onOpen={(story, i) => story.id ? onOpen(story, i) : onSample(story, i)} onPreview={onPreview} onRemove={onRemove} />}
     </div>
-    <Modal opened={allOpen} title="项目库" onClose={() => setAllOpen(false)} size="lg" centered>
-      <TextInput aria-label="搜索项目" placeholder="按项目名搜索" value={search} onChange={e => setSearch(e.target.value)} mb="sm" />
+    <Modal opened={allOpen} title="프로젝트 보관함" onClose={() => setAllOpen(false)} size="lg" centered>
+      <TextInput aria-label="프로젝트 검색" placeholder="프로젝트 이름으로 검색" value={search} onChange={e => setSearch(e.target.value)} mb="sm" />
       {stories.filter(s => s.title.toLowerCase().includes(search.trim().toLowerCase())).map(s =>
         <div className="project-entry" key={s.id}>
           <button type="button" className="entry-main" onClick={() => onOpen(s)} disabled={busy}>
             {ready(s.storyboard[0]) ? <img src={s.storyboard[0].imageUrl} alt="" /> : <Icon name="film" />}
-            <span>{s.title}<small>{s.shotCount} 镜 · {clock(durationOf(s.storyboard))} · {new Date(s.createdAt).toLocaleDateString()}</small></span>
+            <span>{s.title}<small>{s.shotCount}컷 · {clock(durationOf(s.storyboard))} · {new Date(s.createdAt).toLocaleDateString()}</small></span>
           </button>
           <Group gap={4}>
-            {s.storyboard.every(ready) && <Tool label={'预演 ' + s.title} icon="play" onClick={() => onPreview(s.storyboard)} />}
-            <Tool icon="trash" label={'删除项目 ' + s.title} onClick={() => onRemove(s)} disabled={busy} />
+            {s.storyboard.every(ready) && <Tool label={'미리보기 ' + s.title} icon="play" onClick={() => onPreview(s.storyboard)} />}
+            <Tool icon="trash" label={'프로젝트 삭제 ' + s.title} onClick={() => onRemove(s)} disabled={busy} />
           </Group>
         </div>)}
-      {!stories.some(s => s.title.toLowerCase().includes(search.trim().toLowerCase())) && <p>没有匹配的项目</p>}
+      {!stories.some(s => s.title.toLowerCase().includes(search.trim().toLowerCase())) && <p>일치하는 프로젝트가 없습니다</p>}
     </Modal>
   </>;
 }

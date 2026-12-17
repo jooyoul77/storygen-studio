@@ -3,9 +3,9 @@ import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Text, Textarea
 import { Icon } from './Controls';
 import { uploadImage, reviewApi, mixApi } from './api';
 
-export const scaleLabels = { wide: '全景', medium: '中景', close: '近景', detail: '特写' };
-const kinds = { character: '角色', scene: '场景', prop: '道具' };
-export const labels = { flow: '首尾帧', cut: '独立镜头', hold: '本地定格', reference: '参考生成' };
+export const scaleLabels = { wide: '풀샷', medium: '미디엄샷', close: '클로즈업', detail: '익스트림 클로즈업' };
+const kinds = { character: '캐릭터', scene: '배경', prop: '소품' };
+export const labels = { flow: '앞뒤 프레임', cut: '독립 컷', hold: '로컬 정지', reference: '참조 생성' };
 export const ready = shot => Boolean(shot?.imageUrl && !shot.imageUrl.includes('placehold.co')
   && (!shot.status || shot.status === 'ready'));
 
@@ -25,7 +25,7 @@ function Upload({ children, onUpload, disabled, onBusy }) {
   };
   return <>
     <label className="asset-upload">
-      {busy ? '上传中…' : children}
+      {busy ? '업로드 중…' : children}
       <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || disabled} onChange={upload} />
     </label>
     {error && <Text c="red" size="sm">{error}</Text>}
@@ -41,30 +41,30 @@ export function References({ value, onChange, disabled, single, library, define 
   };
   const edit = (i, updates) => onChange(value.map((r, j) => j === i ? { ...r, ...updates } : r));
   return <><Group gap="xs" className="reference-bar">
-    <Text size="sm">参考图</Text>
+    <Text size="sm">참조 이미지</Text>
     {value.map((ref, i) => (
-      <button type="button" className="reference-thumb" key={ref.assetId + i} title={'移除 ' + ref.name}
+      <button type="button" className="reference-thumb" key={ref.assetId + i} title={'삭제 ' + ref.name}
         disabled={disabled} onClick={() => onChange(value.filter((_, n) => n !== i))}>
         <img src={ref.imageUrl} alt={ref.name} />{kinds[ref.kind]}<Icon name="close" size={15} />
       </button>
     ))}
     {value.length < (single ? 1 : 4) && <>
-      {!single && <select aria-label="参考类型" value={kind} onChange={e => setKind(e.target.value)} disabled={disabled}>
+      {!single && <select aria-label="참조 종류" value={kind} onChange={e => setKind(e.target.value)} disabled={disabled}>
         {Object.entries(kinds).map(([v, label]) => <option value={v} key={v}>{label}</option>)}
       </select>}
-      {available.length > 0 && <select aria-label="从素材库添加" value="" disabled={disabled} onChange={choose} style={{ maxWidth: 160 }}>
-        <option value="">从素材库添加</option>
+      {available.length > 0 && <select aria-label="소재 보관함에서 추가" value="" disabled={disabled} onChange={choose} style={{ maxWidth: 160 }}>
+        <option value="">소재 보관함에서 추가</option>
         {available.map(ref => <option key={ref.assetId} value={ref.assetId}>{ref.name}</option>)}
       </select>}
       <Upload onBusy={onBusy} disabled={disabled} onUpload={(asset, name) =>
-        onChange([...value, { ...asset, name, kind: single ? 'character' : kind }])}><Icon name="plus" size={15} />添加图片</Upload>
+        onChange([...value, { ...asset, name, kind: single ? 'character' : kind }])}><Icon name="plus" size={15} />이미지 추가</Upload>
     </>}
-    <Text size="xs" c="dimmed">{single ? '支持 1 张角色图' : '最多 4 张，可选'}</Text>
+    <Text size="xs" c="dimmed">{single ? '캐릭터 이미지 1장' : '최대 4장, 선택 사항'}</Text>
   </Group>
   {define && value.map((ref, i) => <div className="asset-fields" key={ref.assetId + i}>
-    <input aria-label={kinds[ref.kind] + '名称 ' + (i + 1)} placeholder="名称" disabled={disabled}
+    <input aria-label={kinds[ref.kind] + ' 이름 ' + (i + 1)} placeholder="이름" disabled={disabled}
       value={ref.name || ''} maxLength={40} onChange={e => edit(i, { name: e.target.value })} />
-    <input aria-label={'识别特征 ' + (i + 1)} placeholder="固定特征，例如橙色机身、双圆眼、绿色围巾" disabled={disabled}
+    <input aria-label={'고정 특징 ' + (i + 1)} placeholder="고정 특징, 예: 주황색 몸체, 둥근 눈 두 개, 초록 목도리" disabled={disabled}
       value={ref.traits || ''} maxLength={180} onChange={e => edit(i, { traits: e.target.value })} />
   </div>)}</>;
 }
@@ -106,26 +106,26 @@ export function ShotEditor({ shot, index, last, config, single, library, onSave,
   return <Modal opened onClose={close} title={'컷 ' + (index + 1) + ' 편집'} size="lg" centered
     classNames={{ body: 'editor-body' }}>
     {discard ? <Stack>
-      <p>这个镜头有未保存的修改，确定放弃吗？</p>
+      <p>이 컷에 저장하지 않은 변경이 있습니다. 버릴까요?</p>
       <Group justify="flex-end">
-        <Button data-intent="danger" variant="subtle" onClick={onClose}>放弃修改</Button>
-        <Button autoFocus variant="default" onClick={() => setDiscard(false)}>继续编辑</Button>
+        <Button data-intent="danger" variant="subtle" onClick={onClose}>변경 버리기</Button>
+        <Button autoFocus variant="default" onClick={() => setDiscard(false)}>계속 편집</Button>
       </Group>
     </Stack> :
     <Stack gap="sm">
-      {ready(draft) && <img className="editor-frame" src={draft.imageUrl} alt="当前画面" />}
+      {ready(draft) && <img className="editor-frame" src={draft.imageUrl} alt="현재 화면" />}
       {error && <Alert color="red">{error}</Alert>}
-      <Textarea label="镜头描述" value={draft.description || ''} disabled={busy} autosize maxRows={3}
+      <Textarea label="컷 설명" value={draft.description || ''} disabled={busy} autosize maxRows={3}
         onChange={e => change({ description: e.target.value, shotStory: e.target.value })} />
       <Group gap="sm">
         {config?.imageAvailable && <Button size="xs" variant="light" loading={busy} disabled={!draft.prompt?.trim()} onClick={redraw}>
-          {ready(draft) ? '重绘图片' : '生成图片'}{config.imageProvider === 'comfyui' ? '' : '（可能计费）'}
+          {ready(draft) ? '이미지 다시 그리기' : '이미지 생성'}{config.imageProvider === 'comfyui' ? '' : '(요금 발생 가능)'}
         </Button>}
-        <Upload onBusy={setBusy} disabled={busy} onUpload={replace}>上传替换</Upload>
-        {draft.previous && <Button size="xs" disabled={busy} variant="subtle" onClick={() => replace(draft.previous)}>切换上一版</Button>}
+        <Upload onBusy={setBusy} disabled={busy} onUpload={replace}>업로드해서 교체</Upload>
+        {draft.previous && <Button size="xs" disabled={busy} variant="subtle" onClick={() => replace(draft.previous)}>이전 버전으로</Button>}
       </Group>
       <Group grow align="flex-end">
-        <Select label="剪辑 방식" data={modes.map(([value, label]) => ({ value, label }))} value={draft.mode}
+        <Select label="편집 방식" data={modes.map(([value, label]) => ({ value, label }))} value={draft.mode}
           disabled={busy} allowDeselect={false} onChange={mode => change({ mode, cutReason: undefined })} />
         <div>
           <NumberInput label="길이(초)" value={draft.duration} min={1} max={15} step={0.5} decimalScale={1}
@@ -136,42 +136,42 @@ export function ShotEditor({ shot, index, last, config, single, library, onSave,
           </Group>
         </div>
       </Group>
-      {draft.mode !== 'hold' && <Textarea label="动作、运镜与声音" value={draft.motion || ''}
+      {draft.mode !== 'hold' && <Textarea label="동작, 카메라 움직임, 소리" value={draft.motion || ''}
         disabled={busy} onChange={e => change({ motion: e.target.value })} autosize minRows={2} maxRows={4} />}
       <Group grow align="start">
-        <Select label="景别" value={draft.scale || 'medium'} disabled={busy} allowDeselect={false}
+        <Select label="화면 크기" value={draft.scale || 'medium'} disabled={busy} allowDeselect={false}
           data={Object.entries(scaleLabels).map(([value, label]) => ({ value, label }))}
           onChange={scale => change({ scale })} />
-        <label className="speaker-field">发声角色
-          <input list="speaker-names" aria-label="发声角色" maxLength={80} placeholder="旁白，或输入角色名"
-            disabled={busy} value={draft.speaker === 'silent' ? '无台词' : draft.speaker === 'narrator' ? '旁白' : draft.speaker || ''}
-            onChange={e => change({ speaker: e.target.value === '无台词' ? 'silent' :
-              e.target.value === '旁白' ? 'narrator' : e.target.value })} />
+        <label className="speaker-field">말하는 역할
+          <input list="speaker-names" aria-label="말하는 역할" maxLength={80} placeholder="해설, 또는 캐릭터 이름 입력"
+            disabled={busy} value={draft.speaker === 'silent' ? '대사 없음' : draft.speaker === 'narrator' ? '해설' : draft.speaker || ''}
+            onChange={e => change({ speaker: e.target.value === '대사 없음' ? 'silent' :
+              e.target.value === '해설' ? 'narrator' : e.target.value })} />
           <datalist id="speaker-names">
-            <option value="旁白" /><option value="无台词" />
+            <option value="해설" /><option value="대사 없음" />
             {(draft.references || []).filter(r => r.kind === 'character').map((r, i) => <option key={i} value={r.name} />)}
           </datalist>
         </label>
       </Group>
-      {draft.speaker !== 'silent' && <Textarea data-autofocus={focusVoice || undefined} label="台词" value={draft.line ?? draft.description ?? ''} maxLength={120}
+      {draft.speaker !== 'silent' && <Textarea data-autofocus={focusVoice || undefined} label="대사" value={draft.line ?? draft.description ?? ''} maxLength={120}
         disabled={busy} onChange={e => change({ line: e.target.value })} autosize />}
       <Text size="xs" c="dimmed">{{
-        hold: '本地生成静帧片段，不调用视频模型。',
-        flow: '以本镜画面为起点，过渡到下一镜。修改本镜图片会影响相邻过渡。',
-        cut: '从本镜图片独立生成动作，然后直接切到下一镜。',
-        reference: '使用本镜图片和参考图引导 H3，不指定首尾帧。',
+        hold: '로컬에서 정지 화면 클립을 만듭니다. 영상 모델을 호출하지 않습니다.',
+        flow: '이 컷 화면을 시작점으로 다음 컷으로 넘어갑니다. 이 컷 이미지를 바꾸면 이어지는 전환도 영향을 받습니다.',
+        cut: '이 컷 이미지에서 독립적으로 동작을 만들고 바로 다음 컷으로 끊습니다.',
+        reference: '이 컷 이미지와 참조 이미지로 H3를 유도하며 앞뒤 프레임을 지정하지 않습니다.',
       }[draft.mode]}</Text>
       <details className="options editor-options" open={!!error}>
-        <summary><Icon name="settings" />画面提示词与参考图<span>{draft.references?.length || 0} 张</span><Icon name="down" size={16} /></summary>
+        <summary><Icon name="settings" />화면 프롬프트와 참조 이미지<span>{draft.references?.length || 0}장</span><Icon name="down" size={16} /></summary>
         <div className="option-fields">
-          <Textarea label="画面提示词" description={config?.imageAvailable ? "修改提示词后可重绘，也可保存原图。" : "配置图片模型后可重绘，当前可上传图片。"} autosize maxRows={5}
+          <Textarea label="화면 프롬프트" description={config?.imageAvailable ? "프롬프트를 고쳐 다시 그리거나 원본 그림을 유지할 수 있습니다." : "이미지 모델을 설정하면 다시 그릴 수 있고, 지금은 이미지를 올릴 수 있습니다."} autosize maxRows={5}
             value={draft.prompt || ''} onChange={e => change({ prompt: e.target.value })} disabled={busy} />
           <References onBusy={setBusy} define library={library} value={draft.references || []} single={single} disabled={busy} onChange={references => change({ references, autoReference: false })} />
         </div>
       </details>
       <Group className="edit-footer" justify="flex-end">
-        <Button variant="subtle" color="gray" disabled={busy} onClick={close}>取消</Button>
-        <Button className="primary" disabled={busy || !draft.prompt?.trim()} onClick={() => onSave({ ...draft, speaker: draft.speaker?.trim() || 'narrator' })}>保存修改</Button>
+        <Button variant="subtle" color="gray" disabled={busy} onClick={close}>취소</Button>
+        <Button className="primary" disabled={busy || !draft.prompt?.trim()} onClick={() => onSave({ ...draft, speaker: draft.speaker?.trim() || 'narrator' })}>변경 저장</Button>
       </Group>
     </Stack>}
   </Modal>;
@@ -186,11 +186,11 @@ export function PlanSummary({ clips }) {
   const price = rate[sample?.model]?.[sample?.resolution];
   const count = state => clips.filter(c => c.status === state).length;
   return <div className="plan-summary">
-    <strong>共 {clips.reduce((s, c) => s + c.duration, 0)} 秒</strong>
-    <span>复用 {count('completed')} 段</span><span>本地 {count('local')} 段</span>
-    {count('pending') + count('generating') > 0 && <span>续跑 {count('pending') + count('generating')} 段</span>}
-    <span>新生成 {seconds} 秒{price && ' · 约 $' + (seconds * price).toFixed(2)}</span>
-    {price && <small>按国际站 2026-12-16 视频输出价估算，不含其他费用</small>}
+    <strong>총 {clips.reduce((s, c) => s + c.duration, 0)}초</strong>
+    <span>재사용 {count('completed')}구간</span><span>로컬 {count('local')}구간</span>
+    {count('pending') + count('generating') > 0 && <span>이어서 {count('pending') + count('generating')}구간</span>}
+    <span>새로 생성 {seconds}초{price && ' · 약 $' + (seconds * price).toFixed(2)}</span>
+    {price && <small>국제 사이트 2026-12-16 영상 출력 요금 기준 추정치이며, 다른 비용은 포함되지 않습니다</small>}
   </div>;
 }
 
@@ -206,18 +206,18 @@ export function ClipReview({ storyboard, index, clip, model, onClose }) {
     catch (e) { setError(e.message); }
     finally { setBusy(false); }
   };
-  return <Modal opened title={'审片 · 第 ' + (index + 1) + ' 镜'} onClose={onClose} size="lg" centered>
+  return <Modal opened title={'검토 · ' + (index + 1) + '번째 컷'} onClose={onClose} size="lg" centered>
     <Stack gap="sm">
       <video controls ref={player} src={clip.videoPath} style={{ width: '100%' }} />
       {!result && <>
-        <Text size="sm">开始后会把本镜参考图、压缩视频（含声音）和运镜说明发送给 {model}，可能产生费用。结果仅供复核，不会自动重绘。</Text>
-        <Button onClick={run} loading={busy}>发送至 Gemini 审片</Button>
+        <Text size="sm">시작하면 이 컷의 참조 이미지, 압축된 영상(소리 포함), 카메라 설명을 {model}에 보냅니다. 요금이 발생할 수 있으며, 결과는 검토용이라 자동으로 다시 그리지 않습니다.</Text>
+        <Button onClick={run} loading={busy}>Gemini로 검토 보내기</Button>
       </>}
       {error && <Alert color="red">{error}</Alert>}
-      {result?.issues.length === 0 && <Text>模型没有发现明显问题，请自行复核。</Text>}
+      {result?.issues.length === 0 && <Text>모델이 뚜렷한 문제를 찾지 못했습니다. 직접 한 번 더 확인하세요.</Text>}
       {result?.issues.map((item, i) => <div key={i}>
         <Button size="compact-sm" variant="light" onClick={() => { player.current.currentTime = item.second; }}>
-          {item.second} 秒
+          {item.second}초
         </Button> {item.issue}
         <Text size="sm" c="dimmed">{item.suggestion}</Text>
       </div>)}
@@ -244,19 +244,19 @@ export function MixPanel({ url, onSave, voice }) {
     finally { setBusy(false); }
   };
   return <Stack px="md" pb="lg" gap="sm">
-    <Text size="sm">本地混音 · 音轨从片头开始，按成片时长截取。每轨支持 MP3、WAV，最大 32 MiB。</Text>
+    <Text size="sm">로컬 믹스 · 음원은 영상 시작부터 재생되고 완성본 길이만큼 잘립니다. 트랙마다 MP3, WAV, 최대 32 MiB를 지원합니다.</Text>
     {voice && <label><input type="checkbox" checked={useVoice} disabled={busy}
-      onChange={e => setUseVoice(e.target.checked)} /> 使用当前分镜的自动配音与字幕</label>}
-    {['旁白', '音乐', '原声'].map((label, i) => <Group key={label} gap="sm">
+      onChange={e => setUseVoice(e.target.checked)} /> 현재 스토리보드의 자동 녹음과 자막 사용</label>}
+    {['해설', '음악', '원음'].map((label, i) => <Group key={label} gap="sm">
       <Text size="sm">{label}</Text>
       {i < 2 && !(i === 0 && useVoice) && <input type="file" accept=".mp3,.wav" aria-label={label}
         disabled={busy} onChange={e => update(i, { file: e.target.files[0] })} />}
-      <input aria-label={label + '音量'} type="range" min={0} max={1} step={0.05}
+      <input aria-label={label + ' 음량'} type="range" min={0} max={1} step={0.05}
         value={i === 2 ? source : tracks[i].gain} disabled={busy}
         onChange={e => i === 2 ? setSource(+e.target.value) : update(i, { gain: +e.target.value })} />
       <Text size="xs">{Math.round(100 * (i === 2 ? source : tracks[i].gain))}%</Text>
     </Group>)}
     {error && <Alert color="red">{error}</Alert>}
-    <Button loading={busy} disabled={!useVoice && !tracks.some(t => t.file)} onClick={mix}>另存混音版本</Button>
+    <Button loading={busy} disabled={!useVoice && !tracks.some(t => t.file)} onClick={mix}>믹스 버전으로 따로 저장</Button>
   </Stack>;
 }

@@ -44,11 +44,11 @@ const post = (route, data) => fetch(origin + route, {
 test('short, repeated or invalid output cannot be padded into a valid draft', () => {
   const shots = story();
   assert.equal(validateShots(shots, 6).length, 6);
-  assert.throws(() => validateShots(shots.slice(0, 2), 6), /数量/);
+  assert.throws(() => validateShots(shots.slice(0, 2), 6), /컷 수/);
   shots[1].prompt = shots[0].prompt;
-  assert.throws(() => validateShots(shots, 6), /重复/);
+  assert.throws(() => validateShots(shots, 6), /중복/);
   shots[0].motion = '';
-  assert.throws(() => validateShots(shots, 6), /动作/);
+  assert.throws(() => validateShots(shots, 6), /동작/);
 });
 
 test('upload de-duplicates images, preserves MIME, and rejects unknown data', async () => {
@@ -126,7 +126,7 @@ test('five successes survive one terminal failure, then only the failed clip is 
     active--;
     if (first && id === 'task2') { first = false; throw new providers.TerminalFailure('failed'); }
   });
-  await assert.rejects(video.render(board), /第 3 段/);
+  await assert.rejects(video.render(board), /3번째 구간/);
   assert.equal(peak, 2);
   assert.equal(logs.getLogs().find(row => row.status === 'error').clipResults.length, 5);
   assert.equal(video.preview(board).filter(c => c.status === 'completed').length, 5);
@@ -154,7 +154,7 @@ test('interrupted polling survives module reload, duplicate clicks and reassembl
   await resumed.render(board);
   await resumed.render(board);
   assert.equal(submit.mock.callCount(), 6);
-  await assert.rejects(resumed.render(board, { expectedKeys: ['outdated'] }), /变动/);
+  await assert.rejects(resumed.render(board, { expectedKeys: ['outdated'] }), /바뀌었습니다/);
 });
 
 test('real FFmpeg exports, validates, mixes and prepares an on-demand review without provider traffic', async t => {

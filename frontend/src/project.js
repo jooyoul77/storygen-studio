@@ -66,7 +66,7 @@ export function cleanShot(shot, index, board) {
   if (!shot || !MODES.includes(shot.mode) ||
       (shot.mode === 'flow' && index === board.length - 1) || !isValidDuration(Number(shot.duration)) ||
       !Array.isArray(shot.references ?? []) || shot.references?.length > 4) {
-    throw new Error('请检查第 ' + (index + 1) + ' 镜的时长(1~15초, 0.5초 단위)、剪辑方式或素材');
+    throw new Error((index + 1) + '번째 컷의 길이(1~15초, 0.5초 단위), 편집 방식 또는 소재를 확인하세요');
   }
   const description = text(shot.description);
   const out = {
@@ -112,14 +112,14 @@ function collect(board) {
     for (const ref of shot.references) ids.add(ref.assetId);
     if (shot.still?.assetId) ids.add(shot.still.assetId);
   }
-  if (![...ids].every(validId)) throw new Error('素材编号无效');
+  if (![...ids].every(validId)) throw new Error('소재 번호가 올바르지 않습니다');
   return ids;
 }
 
 const readData = blob => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
-  reader.onerror = () => reject(new Error('读取素材失败'));
+  reader.onerror = () => reject(new Error('소재를 읽지 못했습니다'));
   reader.readAsDataURL(blob);
 });
 
@@ -129,14 +129,14 @@ export async function exportProject(title, style, board, meta = {}) {
   let sum = 0;
   for (const id of collect(storyboard)) {
     const response = await fetch(assetUrl(id));
-    if (!response.ok) throw new Error('素材丢失，请重新上传');
+    if (!response.ok) throw new Error('소재가 없습니다. 다시 업로드하세요');
     assets[id] = await readData(await response.blob());
     sum += assets[id].length;
-    if (sum > limit) throw new Error('工程文件超过 128 MiB');
+    if (sum > limit) throw new Error('프로젝트 파일이 128 MiB를 넘습니다');
   }
   const project = { version: 2, title, style, ...cleanProjectMeta(meta), storyboard, assets };
   const file = new Blob([JSON.stringify(project)], { type: 'application/json' });
-  if (file.size > limit) throw new Error('工程文件超过 128 MiB');
+  if (file.size > limit) throw new Error('프로젝트 파일이 128 MiB를 넘습니다');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = 'storygen-project.json';
@@ -145,11 +145,11 @@ export async function exportProject(title, style, board, meta = {}) {
 }
 
 export async function importProject(file) {
-  if (file.size > limit) throw new Error('工程文件超过 128 MiB');
+  if (file.size > limit) throw new Error('프로젝트 파일이 128 MiB를 넘습니다');
   const project = JSON.parse(await file.text());
   const input = project?.storyboard;
   if (project?.version !== 2 || !Array.isArray(input) || input.length < 2 || input.length > 12) {
-    throw new Error('请选择 StoryGen v2 工程文件（2 至 12 镜）');
+    throw new Error('StoryGen v2 프로젝트 파일을 선택하세요 (2~12컷)');
   }
   const board = input.map(cleanShot);
   const assets = new Map();
@@ -158,14 +158,14 @@ export async function importProject(file) {
     if (typeof image !== 'string' || !image.startsWith('data:image/')) {
       // extended fields may reference studio_kit assets not embedded as data URIs; keep reference only.
       if (board.some(shot => shot.still?.assetId === id && shot.still.source === 'studio_kit')) continue;
-      throw new Error('工程缺少图片');
+      throw new Error('프로젝트에 이미지가 없습니다');
     }
     const asset = await importImage(image);
-    if (asset.assetId !== id) throw new Error('图片校验失败');
+    if (asset.assetId !== id) throw new Error('이미지 검증에 실패했습니다');
     assets.set(id, asset);
   }
   return {
-    title: text(project.title) || '导入的分镜', style: text(project.style),
+    title: text(project.title) || '가져온 스토리보드', style: text(project.style),
     ...cleanProjectMeta(project),
     storyboard: board.map(shot => ({
       ...shot, ...assets.get(shot.assetId), status: shot.assetId && assets.has(shot.assetId) ? 'ready' : 'draft',

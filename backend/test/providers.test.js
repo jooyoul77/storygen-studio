@@ -149,7 +149,7 @@ test('ComfyUI passes prompt, integer seed and uploaded filename to the configure
     return new Response(bytes);
   };
   assert.deepEqual(await images.generateImage({ prompt: 'a "quoted" story', references: [first] }), first);
-  await assert.rejects(images.generateImage({ prompt: 'no reference' }), /参考图/);
+  await assert.rejects(images.generateImage({ prompt: 'no reference' }), /참조 이미지/);
 });
 
 test('local Ollama uses a schema and reconstructs the response from streamed JSON lines', async () => {

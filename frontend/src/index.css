@@ -23,7 +23,7 @@
   --radius: 14px;
 }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 15px; line-height: 1.55; }
-body, input, textarea, button, select { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body, input, textarea, button, select { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
 button, input, textarea, select { color: inherit; font-size: inherit; }
 button, select, summary, input[type=checkbox], input[type=range] { cursor: pointer; }
 button { background: none; padding: 0; border: none; }

@@ -12,12 +12,12 @@ const publicUrl = (folder, file) => origin() + '/' + folder + '/' + file;
 const assetPattern = /^[a-f0-9]{64}\.(png|jpeg|webp)$/;
 
 function storeImage(bytes) {
-  if (!bytes.length || bytes.length > 16 * 1024 * 1024) throw new Error('图片为空或超过 16 MiB');
+  if (!bytes.length || bytes.length > 16 * 1024 * 1024) throw new Error('이미지가 비어 있거나 16 MiB를 넘습니다');
   let ext;
   if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) ext = 'png';
   else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ext = 'jpeg';
   else if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') ext = 'webp';
-  else throw new Error('请使用 PNG、JPEG 或 WebP 图片');
+  else throw new Error('PNG, JPEG 또는 WebP 이미지를 사용하세요');
   const assetId = hash(bytes) + '.' + ext;
   const file = path.join(assetDir, assetId);
   if (!fs.existsSync(file)) fs.writeFileSync(file, bytes);
@@ -26,7 +26,7 @@ function storeImage(bytes) {
 
 function importImage(data) {
   if (typeof data !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/i.test(data)) {
-    throw new Error('无效图片');
+    throw new Error('올바르지 않은 이미지입니다');
   }
   return storeImage(Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
 }
@@ -40,7 +40,7 @@ function resolveAsset(shot) {
   }
   const id = assetId || (typeof imageUrl === 'string' && imageUrl.split('/assets/')[1]);
   if (typeof id !== 'string' || !assetPattern.test(id) || !fs.existsSync(path.join(assetDir, id))) {
-    throw new Error('素材缺失，请重新上传或重绘');
+    throw new Error('소재가 없습니다. 다시 업로드하거나 다시 그리세요');
   }
   return { assetId: id, imageUrl: publicUrl('assets', id) };
 }

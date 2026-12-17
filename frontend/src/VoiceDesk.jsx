@@ -29,24 +29,24 @@ export default function VoiceDesk({ config, timeline, saved, disabled, onSave, o
     finally { setWorking(false); onBusy(false); }
   };
   if (!config.available && !saved) return <Text size="sm" mb="md" c="dimmed">
-    自动配音未启用。可在成片播放窗口上传旁白和音乐。
+    자동 녹음이 꺼져 있습니다. 완성본 재생 창에서 해설과 음악을 올릴 수 있습니다.
   </Text>;
   return <section className="voice-desk">
     <Group justify="space-between" gap="sm">
       <div>
-        <Text fw={600} size="sm">分角色配音 · {timeline.reduce((n, row) => n + row.duration, 0)} 秒</Text>
+        <Text fw={600} size="sm">역할별 녹음 · {timeline.reduce((n, row) => n + row.duration, 0)}초</Text>
         <Text size="xs" c="dimmed">
-          {config.paid ? '生成时会把台词发给 MiniMax，按服务商规则计费。' : '使用 macOS 本地语音。'}
-          可在各镜头中调整台词，合成后在播放窗口加入配音。
+          {config.paid ? '생성할 때 대사를 MiniMax로 보내며 서비스 요금 규칙에 따라 괴금됩니다.' : 'macOS 로컬 음성을 사용합니다.'}
+          각 컷에서 대사를 고칠 수 있고, 합성 후 재생 창에서 녹음을 더할 수 있습니다.
         </Text>
       </div>
       {config.available && <Button variant="default" loading={working}
         disabled={disabled || !roles.length} onClick={makeVoice}>
-        {config.paid ? '使用 MiniMax 付费配音' : '生成配音与字幕'}
+        {config.paid ? 'MiniMax 유료 녹음 사용' : '녹음과 자막 생성'}
       </Button>}
     </Group>
     {config.available && <Group mt="xs" gap="sm">
-      {roles.map(name => <label key={name}>{name === 'narrator' ? '旁白' : name}
+      {roles.map(name => <label key={name}>{name === 'narrator' ? '해설' : name}
         <select value={mapping[name]} disabled={disabled} onChange={e => setPicks({ ...picks, [name]: +e.target.value })}>
           {config.voices.map((v, i) => <option key={v} value={i}>
             {v.replace(' (Chinese (China mainland))', '').replace('Chinese (Mandarin)_', '')}
@@ -56,10 +56,10 @@ export default function VoiceDesk({ config, timeline, saved, disabled, onSave, o
     </Group>}
     {error && <Alert color="red" mt="xs">{error}</Alert>}
     {saved && <Group gap="md" mt="sm">
-      <audio controls src={saved.url} aria-label="配音试听" />
-      <a href={saved.url} download target="_blank" rel="noreferrer">配音 WAV</a>
-      <a href={saved.subtitleUrl} download target="_blank" rel="noreferrer">字幕 SRT</a>
-      {!current && <Text size="xs" c="yellow">音色已调整，重新生成后替换当前配音。</Text>}
+      <audio controls src={saved.url} aria-label="녹음 미리 들어 보기" />
+      <a href={saved.url} download target="_blank" rel="noreferrer">녹음 WAV</a>
+      <a href={saved.subtitleUrl} download target="_blank" rel="noreferrer">자막 SRT</a>
+      {!current && <Text size="xs" c="yellow">음색이 바뀌었습니다. 다시 생성하면 현재 녹음을 대체합니다.</Text>}
     </Group>}
   </section>;
 }

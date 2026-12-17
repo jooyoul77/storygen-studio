@@ -30,7 +30,7 @@ app.use((req, res, next) => {
   const origin = req.get('Origin');
   if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin) ||
       origin === process.env.FRONTEND_ORIGIN || origin === process.env.PUBLIC_API_ORIGIN) return next();
-  return res.status(403).json({ error: '请配置 FRONTEND_ORIGIN' });
+  return res.status(403).json({ error: 'FRONTEND_ORIGIN을 설정하세요' });
 });
 app.use(cors({ origin: true }));
 app.use(express.json({ limit: '20mb' })); // For parsing application/json (allow bigger payload for base64 images)

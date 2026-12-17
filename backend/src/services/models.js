@@ -49,7 +49,7 @@ async function gemini(model, parts, config) {
   try {
     return await ai.models.generateContent({ model, contents: [{ role: 'user', parts }], config });
   } catch (error) {
-    throw new Error('Gemini 请求失败 (' + (error.status || '网络异常') + ')，请检查 ' + model + ' 的配置和配额');
+    throw new Error('Gemini 요청에 실패했습니다 (' + (error.status || '네트워크 오류') + '). ' + model + ' 설정과 사용량 한도를 확인하세요');
   }
 }
 

@@ -31,14 +31,14 @@ test('one event per sentence anchors story order, sole appearances, direction an
   assert.equal(story[1].line, '小橙把信交给小蓝。');
   assert.equal(story[1].speaker, 'narrator');
   assert.equal(story.reduce((n, s) => n + s.duration, 0), 20);
-  assert.match(story[1].cutReason, /人物/);
+  assert.match(story[1].cutReason, /인물/);
 });
 
 test('scene or scale jumps cannot interpolate, and variable durations pace in 0.5s steps within 1-15s', () => {
   const board = [shot, { ...shot, scale: 'wide' }, { ...shot, scale: 'detail' }, { ...shot, scene: '2' }];
   const planned = plan(board);
-  assert.match(planned[1].cutReason, /景别/);
-  assert.match(planned[2].cutReason, /场次/);
+  assert.match(planned[1].cutReason, /화면 크기/);
+  assert.match(planned[2].cutReason, /장면/);
   for (let n = 2; n <= 12; n++) {
     const shots = Array(n).fill(shot);
     for (let t = n * 1; t <= n * 15; t += 0.5) {
@@ -61,15 +61,15 @@ test('scene or scale jumps cannot interpolate, and variable durations pace in 0.
   const ok = adaptDraft({ shots: [{ ...draftShot, duration: 3.5 }] }, 1, roles, ['小橙独自看海。']);
   assert.equal(ok[0].duration, 3.5);
   for (const bad of [0.5, 16, 3.3]) {
-    assert.throws(() => adaptDraft({ shots: [{ ...draftShot, duration: bad }] }, 1, roles, ['小橙独自看海。']), /时长/);
+    assert.throws(() => adaptDraft({ shots: [{ ...draftShot, duration: bad }] }, 1, roles, ['小橙独自看海。']), /길이/);
   }
 });
 
 test('reject invented references, absent speakers and scene references used as speakers', () => {
   const check = changes => adaptDraft({ shots: [{ ...shot, ...changes }] }, 1, roles, ['小橙独自看海。']);
-  assert.throws(() => check({ slots: ['S9'] }), /编号/);
-  assert.throws(() => check({ speaker: 'S2' }), /出镜/);
-  assert.throws(() => check({ speaker: 'S3' }), /角色/);
+  assert.throws(() => check({ slots: ['S9'] }), /번호/);
+  assert.throws(() => check({ speaker: 'S2' }), /화면에 나오는/);
+  assert.throws(() => check({ speaker: 'S3' }), /캐릭터/);
   assert.equal(check({ speaker: 'S1' })[0].speaker, '小橙');
   assert.equal(check({ speaker: 'silent' })[0].line, '');
 });
@@ -85,7 +85,7 @@ test('manual and AI-assisted scripts preserve authored lines without adding them
     assert.equal(rows[1].speaker, 'silent');
     assert.equal(rows[1].line, '');
   }
-  assert.throws(() => manual(script, 4, roles, 20), /行数/);
+  assert.throws(() => manual(script, 4, roles, 20), /줄 수/);
   assert.deepEqual(beats('一个简短故事。', 5), []);
 });
 
@@ -107,15 +107,15 @@ test('disabled or unconfirmed paid speech is rejected before synthesis', async (
   await assert.rejects(speech.dub([shot]), /macOS/);
   process.env.TTS_PROVIDER = 'minimax';
   process.env.MINIMAX_API_KEY = 'mock';
-  await assert.rejects(speech.dub([shot], {}, false), /付费/);
-  await assert.rejects(speech.dub([shot], {}, 'true'), /付费/);
+  await assert.rejects(speech.dub([shot], {}, false), /유료/);
+  await assert.rejects(speech.dub([shot], {}, 'true'), /유료/);
 });
 
 test('transition cues in the script override a stale scene label without breaking continuous action', () => {
   const scenes = ['阿禾在走廊穿上雨衣。', '阿禾扣好纽扣。', '阿禾走进雨中的花园。', '次日，她看着窗外。'];
   const board = plan(scenes.map(description => ({ ...shot, scene: '走廊·晨', description })));
   assert.deepEqual(board.map(s => s.mode), ['flow', 'cut', 'cut', 'cut']);
-  assert.match(board[1].cutReason, /地点或时间/);
+  assert.match(board[1].cutReason, /장소나 시간/);
   const change = plan([{ ...shot, scene: '办公室·午', description: '他在办公室看手表。' },
     { ...shot, scene: '办公室·午', description: '他在车站等车。' }]);
   assert.equal(change[0].mode, 'cut');

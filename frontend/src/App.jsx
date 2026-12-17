@@ -15,22 +15,22 @@ const initialDraft = {
   mode: 'manual', source: '', count: 6, sampleCount: 4, sampleDuration: '6', target: '', style: 'filmic', custom: '', refs: [], planOnly: true, sample: 'lighthouse', aspect: '9:16',
 };
 const stylePresets = [
-    { value: 'cyberpunk', label: '赛博朋克/霓虹', text: 'Cinematic neon-noir, teal-magenta palette, volumetric rain and fog, soft bloom, anamorphic lens, shallow depth of field, film grain' },
-    { value: 'filmic', label: '电影写实', text: 'Filmic realism, natural lighting, soft bokeh, 35mm lens, muted colors, subtle grain' },
-    { value: 'watercolor', label: '水彩画', text: 'Watercolor illustration, soft edges, pastel palette, paper texture, gentle gradients' },
-    { value: 'anime', label: '动漫风', text: 'Anime cinematic style, vibrant colors, clean lines, dramatic lighting, expressive characters' },
-    { value: 'noir', label: '黑白胶片', text: 'Black and white film noir, high contrast, strong shadows, rim lighting, grainy texture' },
-    { value: 'ghibli', label: '吉卜力风', text: 'Studio Ghibli style, hand-painted backgrounds, soft lighting, whimsical atmosphere, lush nature, dreamy clouds' },
-    { value: 'oilpainting', label: '油画风', text: 'Classical oil painting style, rich textures, dramatic chiaroscuro lighting, Renaissance composition, visible brushstrokes' },
-    { value: 'pixar', label: '皮克斯3D', text: 'Pixar 3D animation style, vibrant saturated colors, soft global illumination, expressive characters, detailed textures' },
-    { value: 'inkwash', label: '水墨国风', text: 'Chinese ink wash painting, minimalist composition, flowing brushstrokes, misty mountains, traditional aesthetics, monochrome with subtle color accents' },
-    { value: 'scifi', label: '科幻未来', text: 'Futuristic sci-fi, sleek metallic surfaces, holographic displays, blue and orange color scheme, epic scale, lens flares' },
-    { value: 'fantasy', label: '奇幻魔法', text: 'Epic fantasy style, magical glowing elements, dramatic lighting, mythical creatures, rich jewel tones, cinematic composition' },
-    { value: 'retro', label: '复古怀旧', text: 'Vintage retro aesthetic, warm sepia tones, film grain, light leaks, 1970s color palette, nostalgic mood' },
-    { value: 'comic', label: '美漫风', text: 'American comic book style, bold outlines, halftone dots, dynamic action poses, vibrant primary colors, dramatic shadows' },
-    { value: 'minimalist', label: '极简主义', text: 'Minimalist design, clean geometric shapes, limited color palette, negative space, modern aesthetics, subtle gradients' },
-    { value: 'steampunk', label: '蒸汽朋克', text: 'Steampunk aesthetic, brass and copper machinery, Victorian architecture, gears and clockwork, warm amber lighting, industrial fog' },
-    { value: 'custom', label: '自定义', text: '' },
+    { value: 'cyberpunk', label: '사이버펑크·네온', text: 'Cinematic neon-noir, teal-magenta palette, volumetric rain and fog, soft bloom, anamorphic lens, shallow depth of field, film grain' },
+    { value: 'filmic', label: '시네마틱 실사', text: 'Filmic realism, natural lighting, soft bokeh, 35mm lens, muted colors, subtle grain' },
+    { value: 'watercolor', label: '수채화', text: 'Watercolor illustration, soft edges, pastel palette, paper texture, gentle gradients' },
+    { value: 'anime', label: '애니메이션풍', text: 'Anime cinematic style, vibrant colors, clean lines, dramatic lighting, expressive characters' },
+    { value: 'noir', label: '흑백 필름 누아르', text: 'Black and white film noir, high contrast, strong shadows, rim lighting, grainy texture' },
+    { value: 'ghibli', label: '지브리풍', text: 'Studio Ghibli style, hand-painted backgrounds, soft lighting, whimsical atmosphere, lush nature, dreamy clouds' },
+    { value: 'oilpainting', label: '유화풍', text: 'Classical oil painting style, rich textures, dramatic chiaroscuro lighting, Renaissance composition, visible brushstrokes' },
+    { value: 'pixar', label: '픽사 3D', text: 'Pixar 3D animation style, vibrant saturated colors, soft global illumination, expressive characters, detailed textures' },
+    { value: 'inkwash', label: '수묵화', text: 'Chinese ink wash painting, minimalist composition, flowing brushstrokes, misty mountains, traditional aesthetics, monochrome with subtle color accents' },
+    { value: 'scifi', label: 'SF 미래', text: 'Futuristic sci-fi, sleek metallic surfaces, holographic displays, blue and orange color scheme, epic scale, lens flares' },
+    { value: 'fantasy', label: '판타지 마법', text: 'Epic fantasy style, magical glowing elements, dramatic lighting, mythical creatures, rich jewel tones, cinematic composition' },
+    { value: 'retro', label: '레트로', text: 'Vintage retro aesthetic, warm sepia tones, film grain, light leaks, 1970s color palette, nostalgic mood' },
+    { value: 'comic', label: '미국 코믹스풍', text: 'American comic book style, bold outlines, halftone dots, dynamic action poses, vibrant primary colors, dramatic shadows' },
+    { value: 'minimalist', label: '미니멀리즘', text: 'Minimalist design, clean geometric shapes, limited color palette, negative space, modern aesthetics, subtle gradients' },
+    { value: 'steampunk', label: '스팀펑크', text: 'Steampunk aesthetic, brass and copper machinery, Victorian architecture, gears and clockwork, warm amber lighting, industrial fog' },
+    { value: 'custom', label: '직접 입력', text: '' },
   ];
 
 
@@ -86,7 +86,7 @@ function App() {
       for (const ref of shot.references || []) if (ref.assetId) assets.set(ref.assetId, ref);
       if (shot.assetId && !assets.has(shot.assetId)) {
         const { assetId, imageUrl, description } = shot;
-        assets.set(assetId, { assetId, imageUrl, name: description || '已存分镜' });
+        assets.set(assetId, { assetId, imageUrl, name: description || '저장된 컷' });
       }
     }
     return [...assets.values()];
@@ -226,7 +226,7 @@ function App() {
       const board = await generateStoryboardApi(script, count, visualStyle, draft.refs, draft.planOnly || !config.imageAvailable,
         draft.target ? Number(draft.target) : undefined, draft.mode === 'manual', draft.aspect || '9:16');
       const name = script.split(/[|｜\n]/)[0].trim().replace(/[。！.]$/, '').slice(0, 40);
-      open({ title: name || '未命名项目', style: visualStyle, storyboard: board, aspect: draft.aspect || '9:16' });
+      open({ title: name || '이름 없는 프로젝트', style: visualStyle, storyboard: board, aspect: draft.aspect || '9:16' });
       setReferences(draft.refs);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
@@ -259,7 +259,7 @@ function App() {
     try {
       await persist();
       if (leave) resetHome();
-      else setNotice('项目已保存');
+      else setNotice('프로젝트를 저장했습니다');
     }
     catch (err) { setError(err.message); }
     finally { setSaving(false); }
@@ -326,7 +326,7 @@ function App() {
         if (shot.locked || ready(shot)) continue;
         setProcessing(i);
         const refs = useFirst && shot.autoReference && !shot.references?.length && i && board[0].assetId
-          ? [{ kind: 'character', name: '首镜人物', assetId: board[0].assetId, imageUrl: board[0].imageUrl }]
+          ? [{ kind: 'character', name: '첫 컷 인물', assetId: board[0].assetId, imageUrl: board[0].imageUrl }]
           : shot.references;
         const frame = { ...shot, references: refs };
         try {
@@ -349,7 +349,7 @@ function App() {
     if (!file || busy) return;
     setSaving(true);
     try { open(await importProject(file)); }
-    catch (err) { setError(err instanceof SyntaxError ? '无法解析工程，请选择有效的 StoryGen JSON 文件。' : err.message); }
+    catch (err) { setError(err instanceof SyntaxError ? '프로젝트 파일을 읽지 못했습니다. 올바른 StoryGen JSON 파일을 선택하세요.' : err.message); }
     finally { setSaving(false); }
   };
 
@@ -358,7 +358,7 @@ function App() {
     setError(null);
     try {
       await exportProject(title, style, storyboard, { aspect, ...projectMeta });
-      setNotice('분镜·素材·대사를 내보냈습니다. 영상은 따로 내려받으세요');
+      setNotice('스토리보드·소재·대사를 내보냈습니다. 영상은 따로 내려받으세요');
     }
     catch (err) { setError(err.message); }
     finally { setSaving(false); }
@@ -404,7 +404,7 @@ function App() {
     setSaving(true);
     try {
       setSavedStories(await deleteGalleryApi(removing.id));
-      setNotice('已删除项目');
+      setNotice('프로젝트를 삭제했습니다');
     } catch (err) { setError(err.message); }
     finally { setSaving(false); setRemoving(null); }
   };
@@ -440,10 +440,10 @@ function App() {
     <header className="topbar">
       <div className="top-inner row">
         {storyboard ? <div className="title-group">
-          <Tool icon="back" label="返回项目首页" disabled={busy} onClick={home} />
+          <Tool icon="back" label="프로젝트 홈으로" disabled={busy} onClick={home} />
           <button type="button" id="project-title" disabled={busy} title="프로젝트 이름·스타일·비율 편집"
             onClick={() => setSettings({ title, style, aspect })}><span>{title}</span><Icon name="edit" size={15} /></button>
-          <span className="save-state" role="status">{saving ? '处理中…' : dirty ? '未保存' : '已保存'}</span>
+          <span className="save-state" role="status">{saving ? '처리 중…' : dirty ? '저장 안 됨' : '저장됨'}</span>
         </div> : <div className="brand"><img src="/storygen.svg" alt="" />StoryGen <em>Atelier</em></div>}
         <div className="header-actions">
           {storyboard ? <>
@@ -465,11 +465,11 @@ function App() {
     <div className="body-wrap">
       {notice && <div role="status" className="notice"><Icon name="check" />{notice}</div>}
       {!storyboard && (configFailed || galleryFailed) && <Alert color="red" role="alert" mb="md">
-        {configFailed ? '工作台连接失败，请检查后端服务。' : '项目库读取失败，请检查连接。'}
-        <Button variant="subtle" size="compact-sm" disabled={busy || galleryLoading} onClick={() => setConnect(n => n + 1)}>重新连接</Button>
+        {configFailed ? '작업대에 연결하지 못했습니다. 백엔드 서비스를 확인하세요.' : '프로젝트 목록을 읽지 못했습니다. 연결을 확인하세요.'}
+        <Button variant="subtle" size="compact-sm" disabled={busy || galleryLoading} onClick={() => setConnect(n => n + 1)}>다시 연결</Button>
       </Alert>}
-      {error && <Alert color="red" role="alert" withCloseButton closeButtonLabel="关闭提示" onClose={() => setError(null)} mb="md">
-        {error === 'Failed to fetch' || error === 'Load failed' ? '连接中断，请检查后端服务后重试。' : error}
+      {error && <Alert color="red" role="alert" withCloseButton closeButtonLabel="알림 닫기" onClose={() => setError(null)} mb="md">
+        {error === 'Failed to fetch' || error === 'Load failed' ? '연결이 끊겼습니다. 백엔드 서비스를 확인한 뒤 다시 시도하세요.' : error}
       </Alert>}
       {storyboard ? <Workspace board={storyboard} startAt={startAt}
         paused={!!(settings || fullscreenVideo || showLogs || editing !== null || leaving || previewImage || reviewIndex !== null)} timeline={timeline} voice={voice} config={config} clips={clips}
@@ -485,7 +485,7 @@ function App() {
       onClose={() => setEditing(null)} onRedraw={redraw} />}
     {reviewIndex !== null && clips[reviewIndex] && <ClipReview storyboard={storyboard} index={reviewIndex}
       clip={clips[reviewIndex]} model={config.review} onClose={() => setReviewIndex(null)} />}
-    <Modal opened={!!previewBoard} title="静帧预演" size="xl" centered onClose={() => setPreviewBoard(null)}>
+    <Modal opened={!!previewBoard} title="스틸 미리보기" size="xl" centered onClose={() => setPreviewBoard(null)}>
       {previewBoard && <Player board={previewBoard} select={setPreviewIndex} index={previewIndex} autoPlay preview aspect={aspect} />}
     </Modal>
     <Modal opened={!!settings} onClose={() => setSettings(null)} title="프로젝트 설정" centered>
@@ -504,25 +504,25 @@ function App() {
           <Select label="화면 비율" value={settings.aspect} allowDeselect={false}
             data={[{ value: '9:16', label: '9:16 쇼츠 (1080×1920)' }, { value: '16:9', label: '16:9 롱폼 (1920×1080)' }]}
             onChange={value => setSettings({ ...settings, aspect: value })} />
-          <Textarea label="画面风格" description="下次生成或重绘图片时生效。" value={settings.style}
+          <Textarea label="화면 스타일" description="다음 이미지 생성이나 다시 그리기에 적용됩니다." value={settings.style}
             onChange={e => setSettings({ ...settings, style: e.target.value })} autosize minRows={2} maxRows={6} />
           <Button type="submit" className="primary" disabled={!settings.title.trim()}>적용</Button>
         </Stack>
       </form>}
     </Modal>
-    <Modal opened={leaving} centered onClose={() => setLeaving(false)} title="保存后再离开？">
-      <p>「{title}」还有未保存的改动。</p>
+    <Modal opened={leaving} centered onClose={() => setLeaving(false)} title="저장하고 나갈까요?">
+      <p>「{title}」에 저장하지 않은 변경이 있습니다.</p>
       <Group mt="lg" justify="flex-end">
-        <Button variant="subtle" data-intent="danger" onClick={resetHome}>放弃改动</Button>
-        <Button variant="default" data-autofocus onClick={() => setLeaving(false)}>取消</Button>
-        <Button className="primary" onClick={() => { setLeaving(false); handleSaveStory(true); }}>保存并返回</Button>
+        <Button variant="subtle" data-intent="danger" onClick={resetHome}>변경 버리기</Button>
+        <Button variant="default" data-autofocus onClick={() => setLeaving(false)}>취소</Button>
+        <Button className="primary" onClick={() => { setLeaving(false); handleSaveStory(true); }}>저장하고 나가기</Button>
       </Group>
     </Modal>
-    <Modal opened={!!removing} centered onClose={() => setRemoving(null)} title="删除项目？">
-      <p>将从项目库删除「{removing?.title}」。此操作无法撤销，已导出的文件不受影响。</p>
+    <Modal opened={!!removing} centered onClose={() => setRemoving(null)} title="프로젝트를 삭제할까요?">
+      <p>프로젝트 보관함에서 「{removing?.title}」 프로젝트를 삭제합니다. 되돌릴 수 없으며, 이미 내보낸 파일은 영향을 받지 않습니다.</p>
       <Group mt="lg" justify="flex-end">
-        <Button data-autofocus variant="default" disabled={busy} onClick={() => setRemoving(null)}>取消</Button>
-        <Button data-intent="danger" loading={saving} onClick={deleteStory}>确认删除</Button>
+        <Button data-autofocus variant="default" disabled={busy} onClick={() => setRemoving(null)}>취소</Button>
+        <Button data-intent="danger" loading={saving} onClick={deleteStory}>삭제하기</Button>
       </Group>
     </Modal>
       <Modal
@@ -536,7 +536,7 @@ function App() {
       </Modal>
 
       <Modal
-        opened={!!fullscreenVideo} title="视频预览"
+        opened={!!fullscreenVideo} title="영상 미리보기"
         onClose={() => setFullscreenVideo(null)}
         size="xl"
         radius="lg"
@@ -548,7 +548,7 @@ function App() {
         {fullscreenVideo && <Stack gap="sm">
           <video src={fullscreenVideo} controls autoPlay style={{ width: '100%', maxHeight: '60vh' }} />
           <Group justify="space-between" px="md" pb="md">
-            <a href={fullscreenVideo} target="_blank" rel="noreferrer" download>打开 / 下载 MP4</a>
+            <a href={fullscreenVideo} target="_blank" rel="noreferrer" download>MP4 열기 / 내려받기</a>
           </Group>
           {fullscreenVideo.includes('/full_story_') && <MixPanel key={fullscreenVideo} voice={matchesVideo ? voice : undefined} url={fullscreenVideo} onSave={async mix => {
             const updated = [...videos, { url: mix.url, poster: videos.find(v => v.url === fullscreenVideo)?.poster, createdAt: new Date().toISOString() }];
@@ -560,11 +560,11 @@ function App() {
       </Modal>
 
     <Modal opened={!!previewImage} onClose={() => setPreviewImage(null)} size="85vw"
-      title="查看画面" centered>
+      title="화면 보기" centered>
       {previewImage && <>
         <img className="large-image" src={previewImage.url} alt={previewImage.alt} />
         <a className="tool" href={previewImage.url} target="_blank" rel="noreferrer" download={previewImage.name}>
-          <Icon name="download" /> 打开 / 下载图片
+          <Icon name="download" /> 이미지 열기 / 내려받기
         </a>
       </>}
     </Modal>

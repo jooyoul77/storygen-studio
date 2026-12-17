@@ -24,9 +24,9 @@ async function probe(file) {
   const video = input.match(/Video: .+/)?.[0];
   const audio = input.match(/Audio: .+/)?.[0];
   const dimensions = video?.match(/(?:^|, )(\d{2,5})x(\d{2,5})/);
-  if (!dimensions) throw new Error('无法读取视频画面');
+  if (!dimensions) throw new Error('영상 화면을 읽지 못했습니다');
   const stamp = input.match(/Duration: (\d+):(\d+):([\d.]+)/);
-  if (!stamp) throw new Error('无法读取片段时长');
+  if (!stamp) throw new Error('클립 길이를 읽지 못했습니다');
   const duration = Number(stamp[1]) * 3600 + Number(stamp[2]) * 60 + Number(stamp[3]);
   return { video, audio, duration, width: +dimensions[1], height: +dimensions[2] };
 }
@@ -63,14 +63,14 @@ async function hold(assetId, seconds, output, opts = {}) {
 }
 
 function clipName(url) {
-  if (typeof url !== 'string') throw new Error('无效视频地址');
+  if (typeof url !== 'string') throw new Error('올바르지 않은 영상 주소입니다');
   const name = path.basename(url);
-  if (!/^clip_[\w-]+\.mp4$/.test(name)) throw new Error('只能拼接本项目生成的片段');
+  if (!/^clip_[\w-]+\.mp4$/.test(name)) throw new Error('이 프로젝트에서 만든 클립만 이어 붙일 수 있습니다');
   return name;
 }
 
 async function stitchVideos(urls) {
-  if (!Array.isArray(urls) || !urls.length || urls.length > 12) throw new Error('请选择 1 至 12 个片段');
+  if (!Array.isArray(urls) || !urls.length || urls.length > 12) throw new Error('1~12개의 클립을 고르세요');
   const names = urls.map(clipName);
   const key = hash(JSON.stringify(names));
   const output = 'full_story_' + key + '.mp4';
@@ -147,11 +147,11 @@ const reviewParts = async (file, assetId) => {
 
 // Only accept local stills and video outputs in the editor. Audio files are referenced by content hash.
 const storeAudio = async bytes => {
-  if (!Buffer.isBuffer(bytes) || bytes.length < 12) throw new Error('空音频');
+  if (!Buffer.isBuffer(bytes) || bytes.length < 12) throw new Error('비어 있는 음원입니다');
   let ext;
   if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WAVE') ext = 'wav';
   else if (bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 255 && (bytes[1] & 224) === 224)) ext = 'mp3';
-  else throw new Error('请使用 MP3 或 WAV 音频');
+  else throw new Error('MP3 또는 WAV 음원을 사용하세요');
   const id = hash(bytes) + '.' + ext;
   const file = path.join(assetDir, id);
   await fs.writeFile(file, bytes);
@@ -159,7 +159,7 @@ const storeAudio = async bytes => {
     await encode(['-f', ext, '-i', file, '-map', '0:a:0', '-t', '0.1', '-f', 'null', '-']);
   } catch {
     await fs.rm(file, { force: true });
-    throw new Error('音频无法解码');
+    throw new Error('음원을 해석하지 못했습니다');
   }
   return id;
 };
@@ -167,9 +167,9 @@ const storeAudio = async bytes => {
 const mix = async (url, tracks, sourceGain) => {
   const source = path.basename(String(url));
   if (!/^full_story_[a-f0-9]{64}\.mp4$/.test(source) || !Array.isArray(tracks) || !tracks.length || tracks.length > 2)
-    throw new Error('请选择成片和音轨');
+    throw new Error('완성본과 음원을 고르세요');
   const gain = n => {
-    if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error('音量超出范围');
+    if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error('음량이 범위를 벗어났습니다');
     return n;
   };
   const args = ['-i', source];
@@ -177,14 +177,14 @@ const mix = async (url, tracks, sourceGain) => {
   const info = await probe(source);
   if (info.audio) filters.push('[0:a]volume=' + gain(sourceGain) + '[orig]');
   for (const [i, track] of tracks.entries()) {
-    if (!/^[a-f0-9]{64}\.(mp3|wav)$/.test(track.id)) throw new Error('无效音轨');
+    if (!/^[a-f0-9]{64}\.(mp3|wav)$/.test(track.id)) throw new Error('올바르지 않은 음원입니다');
     args.push('-f', track.id.split('.')[1], '-i', path.join(assetDir, track.id));
     filters.push('[' + (i + 1) + ':a]volume=' + gain(track.gain) + '[track' + i + ']');
   }
   const subtitles = [];
   if (tracks[0].subtitleId != null) {
     const id = tracks[0].subtitleId;
-    if (!/^[a-f0-9]{64}\.srt$/.test(id)) throw new Error('字幕无效');
+    if (!/^[a-f0-9]{64}\.srt$/.test(id)) throw new Error('올바르지 않은 자막입니다');
     args.push('-f', 'srt', '-i', path.join(assetDir, id));
     subtitles.push('-map', (tracks.length + 1) + ':s:0', '-c:s', 'mov_text',
       '-metadata:s:s:0', 'language=zho', '-disposition:s:0', 'default');
@@ -199,7 +199,7 @@ const mix = async (url, tracks, sourceGain) => {
     return publicUrl('videos', output);
   } catch {
     await fs.rm(target, { force: true });
-    throw new Error('音轨合成失败，请检查素材');
+    throw new Error('음원 합성에 실패했습니다. 소재를 확인하세요');
   }
 };
 

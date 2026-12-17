@@ -73,10 +73,10 @@ async function pollUntilDone(requestId, options = {}) {
     if (['failed', 'expired', 'cancelled', 'canceled'].includes(status)) {
       throw new TerminalFailure('Grok video generation ' + status);
     }
-    if (json.error || !status) throw new Error('Grok 视频查询未返回任务状态');
+    if (json.error || !status) throw new Error('Grok 영상 조회가 작업 상태를 반환하지 않았습니다');
     if (['done', 'completed', 'succeeded'].includes(status)) {
-      if (json.video?.respect_moderation === false) throw new TerminalFailure('Grok 视频未通过内容审核');
-      if (!json.video?.url) throw new Error('Grok 未返回视频地址');
+      if (json.video?.respect_moderation === false) throw new TerminalFailure('Grok 영상이 콘텐츠 검수를 통과하지 못했습니다');
+      if (!json.video?.url) throw new Error('Grok이 영상 주소를 반환하지 않았습니다');
       return json.video.url;
     }
     if (pollDelayMs > 0 && attempt + 1 < maxAttempts) await new Promise(resolve => setTimeout(resolve, pollDelayMs));

@@ -48,5 +48,5 @@ export function Tool({ icon, label, children, className = '', ...props }) {
 export const pad = n => String(n).padStart(2, '0');
 export const clock = n => pad(Math.floor(n / 60)) + ':' + pad(Math.floor(n % 60));
 export const durationOf = board => board.reduce((sum, shot) => sum + (Number(shot.duration) || 6), 0);
-export const speakerName = name => name === 'silent' ? '无台词' : name && name !== 'narrator' ? name : '旁白';
+export const speakerName = name => name === 'silent' ? '대사 없음' : name && name !== 'narrator' ? name : '해설';
 export const imageName = (shot, index) => 'shot_' + pad(index + 1) + '.' + (shot.assetId?.split('.').pop() || 'png');

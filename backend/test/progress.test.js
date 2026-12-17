@@ -114,7 +114,7 @@ test('videoService.render reports stage and per-shot progress for seven local sh
   assert.ok(job.stages.every(s => s.status === 'done'));
 
   failIndex = 1;
-  await assert.rejects(video.render(makeBoard(42), { aspect: '9:16' }), /boom|第 2 段/);
+  await assert.rejects(video.render(makeBoard(42), { aspect: '9:16' }), /boom|2번째 구간/);
   failIndex = -1;
   const failed = progress.listJobs()[0];
   assert.equal(failed.status, 'error');

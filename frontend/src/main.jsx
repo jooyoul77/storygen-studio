@@ -7,13 +7,13 @@ import './App.css';
 import App from './App.jsx';
 
 const theme = createTheme({
-  fontFamily: 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
+  fontFamily: 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif',
   headings: { fontFamily: 'inherit' },
   primaryColor: 'blue',
   defaultRadius: 'md',
   components: {
     Button: { defaultProps: { variant: 'filled' } },
-    Modal: { defaultProps: { closeButtonProps: { 'aria-label': '关闭' }, radius: 'lg' } },
+    Modal: { defaultProps: { closeButtonProps: { 'aria-label': '닫기' }, radius: 'lg' } },
   },
 });
 

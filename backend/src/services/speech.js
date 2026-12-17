@@ -28,28 +28,28 @@ function timecode(ms) {
 }
 
 function timeline(shots, options = {}) {
-  if (!Array.isArray(shots) || !shots.length || shots.length > 12) throw new Error('请选择 1 至 12 个镜头');
+  if (!Array.isArray(shots) || !shots.length || shots.length > 12) throw new Error('1~12개의 컷을 고르세요');
   let offset = 0;
   const assigned = new Map();
   const rows = [];
   for (const [i, shot] of shots.entries()) {
     const seconds = shot.duration;
-    if (!Number.isInteger(seconds) || seconds < 4 || seconds > 15) throw new Error('分镜时长无效');
+    if (!Number.isInteger(seconds) || seconds < 4 || seconds > 15) throw new Error('컷 길이가 올바르지 않습니다');
     const text = String(shot.line || '').replace(/\s+/g, ' ').trim();
     const name = String(shot.speaker || 'narrator').trim();
-    if (text.length > 120 || name.length > 80 || /[\u0000-\u001f]|\[\[|\]\]/.test(text)) throw new Error('第 ' + (i + 1) + ' 镜的台词格式或长度有误');
+    if (text.length > 120 || name.length > 80 || /[\u0000-\u001f]|\[\[|\]\]/.test(text)) throw new Error((i + 1) + '번째 컷의 대사 형식이나 길이가 올바르지 않습니다');
     if (text && name !== 'silent') {
       if (!assigned.has(name)) {
         const defaultIndex = name === 'narrator' ? 0 : 1 + [...assigned.keys()].filter(v => v !== 'narrator').length % 4;
         const selected = Object.hasOwn(options, name) ? options[name] : defaultIndex;
-        if (!Number.isInteger(selected) || selected < 0 || selected > 4) throw new Error('音色编号无效');
+        if (!Number.isInteger(selected) || selected < 0 || selected > 4) throw new Error('음색 번호가 올바르지 않습니다');
         assigned.set(name, selected);
       }
       rows.push({ i, text, speaker: name, voice: assigned.get(name), start: offset + 180, end: offset + seconds * 1000 - 120 });
     }
     offset += seconds * 1000;
   }
-  if (!rows.length) throw new Error('请至少填写一句旁白或对白');
+  if (!rows.length) throw new Error('해설이나 대사를 한 줄 이상 넣으세요');
   return { rows, duration: offset };
 }
 
@@ -61,9 +61,9 @@ async function miniMax(text, voice, model) {
     body: JSON.stringify({ model, text, stream: false, output_format: 'hex',
       voice_setting: { voice_id: voice, speed: 1 }, audio_setting: { format: 'mp3', sample_rate: rate, channel: 1 } }),
   });
-  if (!res.ok) throw new Error('MiniMax 语音请求失败 (' + res.status + ')');
+  if (!res.ok) throw new Error('MiniMax 음성 요청에 실패했습니다 (' + res.status + ')');
   const json = await res.json();
-  if (json.base_resp?.status_code || !json.data?.audio) throw new Error('MiniMax 未返回语音，请检查音色与配额');
+  if (json.base_resp?.status_code || !json.data?.audio) throw new Error('MiniMax이 음성을 반환하지 않았습니다. 음색과 사용량을 확인하세요');
   return Buffer.from(json.data.audio, 'hex');
 }
 
@@ -86,7 +86,7 @@ async function synthesize(text, voice, provider, folder) {
     const local = path.join(folder, key + '.pcm');
     await encode(['-i', source, '-ar', String(rate), '-ac', '1', '-f', 's16le', local]);
     const pcm = await fs.readFile(local);
-    if (!pcm.length) throw new Error('音轨为空');
+    if (!pcm.length) throw new Error('음원이 비어 있습니다');
     await fs.rename(local, file);
     return pcm;
   })();
@@ -96,8 +96,8 @@ async function synthesize(text, voice, provider, folder) {
 
 async function dub(shots, mapping, allowPaid) {
   const { provider, available, paid, voices: catalog } = config();
-  if (!available) throw new Error('请在 macOS 上使用本地配音，或配置 MiniMax 语音');
-  if (paid && allowPaid !== true) throw new Error('请确认使用付费的 MiniMax 语音服务');
+  if (!available) throw new Error('macOS에서 로컬 녹음을 쓰거나 MiniMax 음성을 설정하세요');
+  if (paid && allowPaid !== true) throw new Error('유료 MiniMax 음성 서비스를 쓸지 확인해 주세요');
   const { rows, duration } = timeline(shots, mapping);
   const folder = await fs.mkdtemp(path.join(assetDir, '.speech-'));
   try {
@@ -108,13 +108,13 @@ async function dub(shots, mapping, allowPaid) {
       const limit = (row.end - row.start) * rate / 1000 * 2;
       if (audio.length > limit) {
         const factor = audio.length / limit;
-        if (factor > 1.4) throw new Error('第 ' + (row.i + 1) + ' 镜台词过长，请缩短台词或延长镜头');
+        if (factor > 1.4) throw new Error((row.i + 1) + '번째 컷의 대사가 너무 깁니다. 대사를 줄이거나 컷을 늘리세요');
         await fs.writeFile(path.join(folder, 'voice.pcm'), audio);
         const result = await run(ffmpeg, ['-loglevel', 'error', '-ar', String(rate), '-ac', '1', '-f', 's16le',
           '-i', path.join(folder, 'voice.pcm'), '-af', 'atempo=' + (factor * 1.025), '-f', 's16le', '-'],
           { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024, timeout: 30000 });
         audio = result.stdout;
-        if (audio.length > limit) throw new Error('第 ' + (row.i + 1) + ' 镜台词仍然过长，请缩短');
+        if (audio.length > limit) throw new Error((row.i + 1) + '번째 컷의 대사가 아직 깁니다. 줄여 주세요');
       }
       audio.copy(mix, row.start * rate / 1000 * 2);
       const end = Math.min(row.end, row.start + Math.max(1050, Math.round(audio.length * 500 / rate) + 120));

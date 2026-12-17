@@ -36,6 +36,15 @@ const statusColors = {
   error: 'red',
 };
 
+const statusLabels = {
+  partial: '부분 완료',
+  started: '시작됨',
+  generating: '생성 중',
+  stitching: '합성 중',
+  completed: '완료',
+  error: '오류',
+};
+
 function VideoLogs({ onBack }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +86,7 @@ function VideoLogs({ onBack }) {
   };
 
   const handleClearAll = async () => {
-    if (!window.confirm('确定要清空所有日志吗？')) return;
+    if (!window.confirm('모든 로그를 비울까요?')) return;
     try {
       if (activeTab === 'video') {
         await clearVideoLogsApi();
@@ -96,9 +105,9 @@ function VideoLogs({ onBack }) {
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
     if (minutes > 0) {
-      return `${minutes}分${seconds % 60}秒`;
+      return `${minutes}분 ${seconds % 60}초`;
     }
-    return `${seconds}秒`;
+    return `${seconds}초`;
   };
 
   const isVideo = activeTab === 'video';
@@ -245,22 +254,22 @@ function VideoLogs({ onBack }) {
     <Container size="xl" py="md">
       <Group justify="space-between" mb="lg" align="flex-start">
         <Stack gap={4}>
-          <Title order={2} className="logs-title">{activeTab === 'video' ? '视频生成日志' : '分镜生成日志'}</Title>
+          <Title order={2} className="logs-title">{activeTab === 'video' ? '영상 생성 로그' : '스토리보드 생성 로그'}</Title>
           <Tabs value={activeTab} onChange={setActiveTab} className="logs-tabs">
             <Tabs.List>
-              <Tabs.Tab value="video">视频日志</Tabs.Tab>
-              <Tabs.Tab value="storyboard">分镜日志</Tabs.Tab>
+              <Tabs.Tab value="video">영상 로그</Tabs.Tab>
+              <Tabs.Tab value="storyboard">스토리보드 로그</Tabs.Tab>
             </Tabs.List>
           </Tabs>
         </Stack>
         <Group>
-          <Button variant="subtle" onClick={onBack} className="logs-action">返回主页</Button>
-          <Button variant="light" onClick={fetchLogs} className="logs-action">刷新</Button>
+          <Button variant="subtle" onClick={onBack} className="logs-action">홈으로</Button>
+          <Button variant="light" onClick={fetchLogs} className="logs-action">새로고침</Button>
           <Button variant="light" onClick={exportAllLogs} disabled={logs.length === 0} className="logs-action">
-            导出全部
+            전체 내보내기
           </Button>
           <Button variant="light" data-intent="danger" onClick={handleClearAll} disabled={logs.length === 0} className="logs-action">
-            清空日志
+            로그 비우기
           </Button>
         </Group>
       </Group>
@@ -277,7 +286,7 @@ function VideoLogs({ onBack }) {
         </Group>
       ) : logs.length === 0 ? (
         <Card withBorder padding="xl" radius="md">
-          <Text ta="center" c="dimmed" className="logs-empty-text">暂无日志记录</Text>
+          <Text ta="center" c="dimmed" className="logs-empty-text">기록된 로그가 없습니다</Text>
         </Card>
       ) : (
         <Stack gap="md">
@@ -286,7 +295,7 @@ function VideoLogs({ onBack }) {
               <Group justify="space-between" mb="sm">
                 <Group>
                   <Badge color={statusColors[log.status] || 'gray'} size="lg">
-                    {log.status}
+                    {statusLabels[log.status] || log.status}
                   </Badge>
                   <Text size="sm" c="dimmed">{log.id}</Text>
                 </Group>
@@ -295,28 +304,28 @@ function VideoLogs({ onBack }) {
                     {new Date(log.createdAt).toLocaleString()}
                   </Text>
                   <Text size="sm" c="dimmed">
-                    耗时: {formatDuration(log.duration)}
+                    걸린 시간: {formatDuration(log.duration)}
                   </Text>
                 </Group>
               </Group>
 
               <Group mb="sm">
-                <Text size="sm">分镜数: {log.storyboard?.length || 0}</Text>
+                <Text size="sm">컷 수: {log.storyboard?.length || 0}</Text>
                 {isVideo ? (
-                  <Text size="sm">过渡片段: {log.transitionPlans?.length || 0}</Text>
+                  <Text size="sm">전환 구간: {log.transitionPlans?.length || 0}</Text>
                 ) : (
-                  <Text size="sm">请求镜头: {log.requestedShots || '-'}</Text>
+                  <Text size="sm">요청한 컷: {log.requestedShots || '-'}</Text>
                 )}
                 {isVideo && log.finalVideoUrl && (
                   <a href={log.finalVideoUrl} target="_blank" rel="noopener noreferrer">
-                    <Badge color="gray">查看视频</Badge>
+                    <Badge color="gray">영상 보기</Badge>
                   </a>
                 )}
               </Group>
 
               {!isVideo && log.sentence && (
                 <Text size="sm" c="dimmed" lineClamp={2}>
-                  故事：{log.sentence}
+                  이야기: {log.sentence}
                 </Text>
               )}
 
@@ -328,13 +337,13 @@ function VideoLogs({ onBack }) {
 
               <Group>
                 <Button size="xs" variant="light" onClick={() => setSelectedLog(log)}>
-                  查看详情
+                  자세히 보기
                 </Button>
                 <Button size="xs" variant="light" onClick={() => exportLog(log)}>
-                  导出
+                  내보내기
                 </Button>
                 <Button size="xs" variant="light" data-intent="danger" onClick={() => handleDelete(log.id)}>
-                  删除
+                  삭제
                 </Button>
               </Group>
             </Card>
@@ -345,7 +354,7 @@ function VideoLogs({ onBack }) {
       <Modal
         opened={!!selectedLog}
         onClose={() => setSelectedLog(null)}
-        title={`日志详情 - ${selectedLog?.id}`}
+        title={`로그 상세 - ${selectedLog?.id}`}
         size="xl"
         radius="lg"
       >
@@ -355,36 +364,36 @@ function VideoLogs({ onBack }) {
               <Group justify="space-between">
                 <Group>
                   <Badge color={statusColors[selectedLog.status] || 'gray'} size="lg">
-                    {selectedLog.status}
+                    {statusLabels[selectedLog.status] || selectedLog.status}
                   </Badge>
                   <Text size="sm">{new Date(selectedLog.createdAt).toLocaleString()}</Text>
-                  <Text size="sm">耗时: {formatDuration(selectedLog.duration)}</Text>
+                  <Text size="sm">걸린 시간: {formatDuration(selectedLog.duration)}</Text>
                 </Group>
                 <Button size="xs" variant="light" onClick={() => exportLog(selectedLog)}>
-                  导出此日志
+                  이 로그 내보내기
                 </Button>
               </Group>
 
               {selectedLog.errorMessage && (
                 <Alert color="red" variant="light">
-                  <Text fw={500}>错误信息:</Text>
+                  <Text fw={500}>오류 메시지:</Text>
                   {selectedLog.errorMessage}
                 </Alert>
               )}
 
               {!isVideo && (
                 <Card padding="sm">
-                  <Text fw={500} mb="xs">分镜任务信息</Text>
-                  {selectedLog.sentence && <Text size="sm">故事：{selectedLog.sentence}</Text>}
-                  {selectedLog.style && <Text size="sm">风格：{selectedLog.style}</Text>}
-                  <Text size="sm">请求镜头：{selectedLog.requestedShots || '-'}</Text>
-                  <Text size="sm">实际生成：{selectedLog.generatedShots ?? selectedLog.storyboard?.length ?? 0}</Text>
+                  <Text fw={500} mb="xs">스토리보드 작업 정보</Text>
+                  {selectedLog.sentence && <Text size="sm">이야기: {selectedLog.sentence}</Text>}
+                  {selectedLog.style && <Text size="sm">스타일: {selectedLog.style}</Text>}
+                  <Text size="sm">요청한 컷: {selectedLog.requestedShots || '-'}</Text>
+                  <Text size="sm">실제 생성: {selectedLog.generatedShots ?? selectedLog.storyboard?.length ?? 0}</Text>
                 </Card>
               )}
 
               {isVideo && selectedLog.finalVideoUrl && (
                 <Card padding="sm">
-                  <Text fw={500} mb="xs">生成的视频:</Text>
+                  <Text fw={500} mb="xs">생성된 영상:</Text>
                   <video controls width="100%" src={selectedLog.finalVideoUrl} style={{ maxHeight: 300 }} />
                 </Card>
               )}
@@ -392,7 +401,7 @@ function VideoLogs({ onBack }) {
               <Accordion variant="separated">
                 <Accordion.Item value="storyboard">
                   <Accordion.Control>
-                    <Text fw={500}>输入分镜 ({selectedLog.storyboard?.length || 0} 张)</Text>
+                    <Text fw={500}>입력한 스토리보드 ({selectedLog.storyboard?.length || 0}장)</Text>
                   </Accordion.Control>
                   <Accordion.Panel>
                     <Stack gap="sm">
@@ -402,7 +411,7 @@ function VideoLogs({ onBack }) {
                             {shot.imageUrl && (
                               <Image
                                 src={shot.imageUrl}
-                                alt={`Shot ${shot.shot}`}
+                                alt={`컷 ${shot.shot}`}
                                 width={120}
                                 height={80}
                                 radius="sm"
@@ -410,7 +419,7 @@ function VideoLogs({ onBack }) {
                               />
                             )}
                             <Stack gap={4} style={{ flex: 1 }}>
-                              <Badge size="sm">Shot {shot.shot}</Badge>
+                              <Badge size="sm">컷 {shot.shot}</Badge>
                               <Text size="sm" fw={500}>{shot.description}</Text>
                               <Text size="xs" c="dimmed" lineClamp={2}>{shot.prompt}</Text>
                               {shot.shotStory && (
@@ -427,20 +436,20 @@ function VideoLogs({ onBack }) {
                 {isVideo && (
                   <Accordion.Item value="transitions">
                     <Accordion.Control>
-                      <Text fw={500}>过渡计划 ({selectedLog.transitionPlans?.length || 0} 个)</Text>
+                      <Text fw={500}>전환 계획 ({selectedLog.transitionPlans?.length || 0}개)</Text>
                     </Accordion.Control>
                     <Accordion.Panel>
                       <Stack gap="sm">
                         {selectedLog.transitionPlans?.map((plan, idx) => (
                           <Card key={idx} padding="sm">
                             <Group mb="xs">
-                              <Badge>过渡 {plan.index + 1}</Badge>
+                              <Badge>전환 {plan.index + 1}</Badge>
                               <Text size="sm">
-                                Shot {plan.shotA?.shot} → Shot {plan.shotB?.shot}
+                                컷 {plan.shotA?.shot} → 컷 {plan.shotB?.shot}
                               </Text>
-                              <Badge color="orange">{plan.duration}秒</Badge>
+                              <Badge color="orange">{plan.duration}초</Badge>
                             </Group>
-                            <Text size="sm" fw={500}>Prompt:</Text>
+                            <Text size="sm" fw={500}>프롬프트:</Text>
                             <Code block style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>
                               {plan.prompt}
                             </Code>
@@ -454,22 +463,22 @@ function VideoLogs({ onBack }) {
                 {isVideo && (
                   <Accordion.Item value="clips">
                     <Accordion.Control>
-                      <Text fw={500}>生成的片段 ({selectedLog.clipResults?.length || 0} 个)</Text>
+                      <Text fw={500}>생성된 클립 ({selectedLog.clipResults?.length || 0}개)</Text>
                     </Accordion.Control>
                     <Accordion.Panel>
                       <Table>
                         <Table.Thead>
                           <Table.Tr>
-                            <Table.Th>索引</Table.Th>
-                            <Table.Th>时长</Table.Th>
-                            <Table.Th>视频路径</Table.Th>
+                            <Table.Th>순번</Table.Th>
+                            <Table.Th>길이</Table.Th>
+                            <Table.Th>영상 경로</Table.Th>
                           </Table.Tr>
                         </Table.Thead>
                         <Table.Tbody>
                           {selectedLog.clipResults?.map((clip, idx) => (
                             <Table.Tr key={idx}>
                               <Table.Td>{clip.index}</Table.Td>
-                              <Table.Td>{clip.duration}秒</Table.Td>
+                              <Table.Td>{clip.duration}초</Table.Td>
                               <Table.Td>
                                 <Code style={{ fontSize: 11 }}>{clip.videoPath}</Code>
                               </Table.Td>

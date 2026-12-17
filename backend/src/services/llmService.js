@@ -16,10 +16,10 @@ const BASE_IMAGE_STYLE = process.env.GEMINI_IMAGE_STYLE || "Cinematic neon-noir,
 
 // The four bundled photographs are available without any model credentials.
 const demoShots = [
-  ['城市仰角', '白色建筑的线条向天空延伸，旅程从城市出发。', 'Looking up at the stacked balconies of a white building.'],
-  ['山间星轨', '夜幕降临，群星绕着山脊上方的夜空缓慢旋转。', 'Star trails above the silhouette of a mountain ridge.'],
-  ['破晓的海面', '天色渐亮，一道晨光从海浪上掠过。', 'Water-level view of rolling waves under a pale sunrise.'],
-  ['湖边远眺', '旅人停在湖畔，望向映在水中的群山。', 'A traveler at the edge of a mountain lake, seen from behind.'],
+  ['도시 올려다보기', '하얀 건물의 선이 하늘로 뻣어 오른다. 여정은 도시에서 시작된다.', 'Looking up at the stacked balconies of a white building.'],
+  ['산등성이의 별 궤적', '밤이 내리고, 별들이 산등성이 위 하늘을 천천히 돈다.', 'Star trails above the silhouette of a mountain ridge.'],
+  ['새벽의 바다', '날이 밝아 오고, 아침 빛 한 줄기가 파도 위를 스친다.', 'Water-level view of rolling waves under a pale sunrise.'],
+  ['호숫가 먼 곳', '여행자가 호숫가에 서서 물에 비친 산들을 바라본다.', 'A traveler at the edge of a mountain lake, seen from behind.'],
 ];
 
 function demoStoryboard(count) {
@@ -86,10 +86,10 @@ const generateTextContent = async (promptParts, model, schema) => {
         messages: [{ role: 'user', content, ...(images.length ? { images } : {}) }],
         options: { temperature: 0.25, num_ctx: 8192 } }),
     });
-    if (!res.ok) throw new Error('Ollama 请求失败 (' + res.status + ')，请检查服务和本地模型');
+    if (!res.ok) throw new Error('Ollama 요청에 실패했습니다 (' + res.status + '). 서비스와 로컬 모델을 확인하세요');
     // Streaming avoids a long wait for response headers during CPU-only inference.
     const lines = (await res.text()).trim().split('\n').map(line => JSON.parse(line));
-    if (lines.some(row => row.error) || !lines.at(-1)?.done) throw new Error('Ollama 返回不完整，请检查本地服务');
+    if (lines.some(row => row.error) || !lines.at(-1)?.done) throw new Error('Ollama 응답이 완전하지 않습니다. 로컬 서비스를 확인하세요');
     return lines.map(row => row.message?.content || '').join('');
   }
   if (textProvider() === 'grok') return grokTextService.generateContent(promptParts, { schema });
@@ -176,7 +176,7 @@ exports.analyzeShotTransition = async (shotA, shotB) => {
   const text = await retry(() => generateTextContent(promptParts, geminiModel, transitionSchema));
   const parsed = parseJson(text);
   if (!validText(parsed?.transition_prompt) || !isValidDuration(parsed.duration)) {
-    throw new Error('过渡分析无效，请手动填写运镜描述或重试');
+    throw new Error('전환 분석이 올바르지 않습니다. 카메라 움직임 설명을 직접 넣거나 다시 시도하세요');
   }
   return parsed;
 };
@@ -220,8 +220,8 @@ exports.generatePrompts = async (sentence, shotCount = 6, styleOverride, refs = 
       if (lastChainMeta) rows.meta = { ...lastChainMeta };
       return rows;
     } catch (error) {
-      if (attempt === 1) throw new Error('分镜校验未通过，请重新生成。' + error.message);
-      promptParts.push({ text: '请修正并返回完整分镜。' + error.message + '\n前稿：' + text.slice(0, 10000) });
+      if (attempt === 1) throw new Error('스토리보드 검증을 통과하지 못했습니다. 다시 생성하세요. ' + error.message);
+      promptParts.push({ text: '수정해서 스토리보드 전체를 다시 반환하세요. ' + error.message + '\n이전 결과: ' + text.slice(0, 10000) });
     }
   }
 };

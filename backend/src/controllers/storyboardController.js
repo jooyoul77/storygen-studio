@@ -24,12 +24,12 @@ exports.upload = (req, res) => {
 exports.generateStoryboard = async (req, res) => {
   const { sentence, shotCount = 6, style, references = [], planOnly, targetDuration, manual, aspect } = req.body || {};
   if (!validText(sentence) || !Number.isInteger(shotCount) || shotCount < 2 || shotCount > 12) {
-    return res.status(400).json({ error: '请输入故事并选择 2 至 12 个分镜' });
+    return res.status(400).json({ error: '이야기를 입력하고 2~12개의 컷을 고르세요' });
   }
   if (targetDuration != null && (typeof targetDuration !== 'number' || !Number.isFinite(targetDuration) ||
       Math.abs(targetDuration * 2 - Math.round(targetDuration * 2)) > 1e-9 ||
       targetDuration < shotCount * MIN_DURATION || targetDuration > shotCount * MAX_DURATION)) {
-    return res.status(400).json({ error: '目标总时长无效（每镜 1~15 秒, 0.5 秒步长）' });
+    return res.status(400).json({ error: '목표 총 길이가 올바르지 않습니다 (컷당 1~15초, 0.5초 단위)' });
   }
   let resolvedAspect;
   try { resolvedAspect = normalizeAspect(aspect); }
@@ -38,7 +38,7 @@ exports.generateStoryboard = async (req, res) => {
   try {
     refs = images.referencesFor(references);
     const names = refs.filter(r => r.kind === 'character').map(r => r.name);
-    if (names.some(n => ['', 'silent', 'narrator'].includes(n)) || new Set(names).size < names.length) throw new Error('请为每个角色设置不同的名称');
+    if (names.some(n => ['', 'silent', 'narrator'].includes(n)) || new Set(names).size < names.length) throw new Error('캐릭터마다 다른 이름을 정해 주세요');
   }
   catch (error) { return res.status(400).json({ error: error.message }); }
   const start = Date.now();
@@ -66,7 +66,7 @@ exports.generateStoryboard = async (req, res) => {
       const first = storyboard[0];
       const selected = refs.length ? (shot.references || refs) : !first?.assetId || shot.demo ||
         models().imageProvider === 'comfyui' ? [] :
-        [{ kind: 'character', name: '首镜人物', assetId: first.assetId, imageUrl: first.imageUrl }];
+        [{ kind: 'character', name: '첫 컷 인물', assetId: first.assetId, imageUrl: first.imageUrl }];
       if ((manual || planOnly) && !shot.demo) {
         storyboard.push({ ...shot, references: selected, status: 'draft', autoReference: !manual && !refs.length });
         continue;
@@ -84,7 +84,7 @@ exports.generateStoryboard = async (req, res) => {
     const generatedShots = storyboard.filter(s => s.status === 'ready').length;
     const status = storyboard.every(s => s.status === 'draft') ? 'draft' : generatedShots === shotCount ? 'completed' : generatedShots ? 'partial' : 'error';
     logs.updateLog(id, { status, storyboard, generatedShots, duration: Date.now() - start,
-      errorMessage: status !== 'draft' && generatedShots < shotCount ? (shotCount - generatedShots) + ' 张图片生成失败' : null });
+      errorMessage: status !== 'draft' && generatedShots < shotCount ? (shotCount - generatedShots) + '장의 이미지 생성에 실패했습니다' : null });
     res.json({ storyboard, generatedShots, status, aspect: resolvedAspect,
       ...(fallback ? { fallback } : {}), ...(prompts.meta ? { llmMeta: prompts.meta } : {}) });
   } catch (error) {
@@ -95,7 +95,7 @@ exports.generateStoryboard = async (req, res) => {
 
 exports.regenerateShotImage = async (req, res) => {
   const { shot, style, referenceImageBase64, heroSubject, previousStyleHint, aspect } = req.body || {};
-  if (!validText(shot?.prompt) || shot.locked) return res.status(400).json({ error: '请解锁分镜并填写画面提示词' });
+  if (!validText(shot?.prompt) || shot.locked) return res.status(400).json({ error: '컷 잠금을 풀고 화면 프롬프트를 작성하세요' });
   try {
     normalizeAspect(aspect);
     const references = shot.references || (referenceImageBase64
