@@ -1,6 +1,9 @@
+const path = require('node:path');
 const { validateBridge, bridgeToProject, projectToBridge } = require('../services/bridgeContract');
 const { importImage, storeImage } = require('../services/assets');
 const { hash } = require('../services/assets');
+const galleryStore = require('../services/galleryStore');
+const { buildSianExport, writeSianExport, exportRoot, pathInside } = require('../services/sianExport');
 
 function registerAssets(assets) {
   if (assets === undefined || assets === null) return {};
@@ -51,6 +54,33 @@ exports.importAsset = (req, res) => {
     if (typeof image !== 'string' || !image.startsWith('data:image/')) throw new Error('data URI 이미지가 필요합니다');
     const stored = importImage(image);
     res.json({ ...stored, sha256: hash(Buffer.from(image.slice(image.indexOf(',') + 1), 'base64')) });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+exports.exportSian = async (req, res) => {
+  try {
+    const body = req.body || {};
+    let project = body.project;
+    const bridge = body.bridge;
+    if (!project && !bridge && body.projectId) {
+      const story = await galleryStore.getStory(String(body.projectId));
+      if (!story) return res.status(404).json({ error: '프로젝트를 찾을 수 없습니다' });
+      project = { title: story.title, style: story.style, storyboard: story.storyboard, aspect: story.aspect, videos: story.videos };
+    }
+    let outDir;
+    if (body.outDir) {
+      outDir = path.resolve(String(body.outDir));
+      const root = exportRoot();
+      if (!pathInside(root, outDir)) {
+        return res.status(400).json({ error: 'outDir는 SIAN_EXPORT_DIR(' + root + ') 안이어야 합니다' });
+      }
+    }
+    const result = buildSianExport({ project, bridge, outDir, assetPaths: body.assetPaths });
+    const write = body.write !== false;
+    if (write) writeSianExport(result);
+    res.json({ written: write, ...result });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

@@ -55,6 +55,13 @@ const getStories = async () => {
 };
 exports.getStories = getStories;
 
+const getStory = async id => {
+  if (typeof id !== 'string' || !id) return null;
+  const row = db.prepare('SELECT * FROM stories WHERE id = ?').get(id);
+  return row ? toStory(row) : null;
+};
+exports.getStory = getStory;
+
 exports.saveStory = async (story) => {
   story.storyboard = story.storyboard.map(compactShot);
   db.prepare(
