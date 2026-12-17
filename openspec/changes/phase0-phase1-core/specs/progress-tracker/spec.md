@@ -13,7 +13,7 @@ The backend SHALL expose a progress service that tracks each video job with an o
 #### Scenario: Overall percent follows weighted stages
 
 - **WHEN** stages with weights 10, 80, 10 are at 0%, 50%, and 0%
-- **THEN** the job percent is 41 and the stage and shot statuses are returned in the snapshot
+- **THEN** the job percent is 40 and the stage and shot statuses are returned in the snapshot
 
 #### Scenario: Finishing a job reaches 100 percent
 
