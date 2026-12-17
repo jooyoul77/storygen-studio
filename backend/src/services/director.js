@@ -70,7 +70,7 @@ function instructions(sentence, count, style, refs, events = []) {
   const cast = refs.map((ref, i) => [slot(i), ref.kind, label(ref), ref.traits].filter(Boolean).join(' / '));
   return [
     '당신은 스토리보드 감독입니다. 사용자의 이야기를 정확한 ' + count + '개의 컷으로 쓰고 {"shots":[...]} 형태의 JSON 객체로, 이야기 순서를 엄격히 지켜 반환하세요.',
-    events.length ? '내용을 바꾸거나 합치지 말고 다음 컷을 하나씩 계획하세요:' + events.map((e, i) => (i + 1) + '. ' + e).join('\n') : '이야기: ' + sentence, '시각 스타일: ' + style, '사용할 수 있는 소재: ' + (cast.join('; ') || '없음'),
+    events.length ? '내용을 바꾸거나 합치지 말고 다음 컷을 하나씩 계획하세요:\n' + events.map((e, i) => (i + 1) + '. ' + e).join('\n') : '이야기: ' + sentence, '시각 스타일: ' + style, '사용할 수 있는 소재: ' + (cast.join('; ') || '없음'),
     '허구의, 모든 연령이 볼 수 있는 안전한 이야기만 만드세요. 인물은 허구의 성인으로 한정합니다. 의상, 체형, 소품 소유, 동작 방향을 유지하고 사적인 정보는 피하세요.',
     'scene에는 현재 화면의 장소와 시간대만 씁니다. 예: "서재·밤". 같은 장면에서는 글자 그대로 재사용하고, 장소나 시간대가 바뀌면 이름을 바꿔야 합니다. 번호나 동작으로 장면을 대신하지 마세요. scale은 wide/medium/close/detail입니다.',
     events.length ? 'camera는 still(고정), push(다가감), pull(물러남), pan(가로 이동), focus(초점 이동)에서 고르세요.' :
