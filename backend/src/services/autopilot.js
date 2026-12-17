@@ -1,5 +1,7 @@
 // 원클릭 자동 실행(Autopilot): 이미지 전 컷(ComfyUI) → Wan2.2 i2v 설정 컷 → 진행률 → 준비 완료 저장.
 const progress = require('./progress');
+const cancellation = require('./cancellation');
+const comfyControl = require('./comfyControl');
 const { planBatch, runBatch, reportToProgress, pollReporter } = require('./comfyBatch');
 const imageGen = require('./imageGenService');
 const comfyI2v = require('./comfyI2v');
@@ -36,6 +38,7 @@ function beginAutopilot(story, options = {}, deps = {}) {
     throw new Error('프로젝트 storyboard가 필요합니다');
   }
   const progressService = deps.progressService || progress;
+  const cancellationService = deps.cancellation || cancellation;
   const shots = story.storyboard;
   const rawMax = options.maxI2v;
   const maxI2v = rawMax === undefined || rawMax === null ? undefined : Math.max(0, Math.floor(Number(rawMax) || 0));
@@ -65,9 +68,18 @@ function beginAutopilot(story, options = {}, deps = {}) {
   };
   const key = keyFor(story, job.id);
   runs.set(key, run);
+  const token = cancellationService.create(job.id);
+  // ComfyUI를 쓰는 실행이면 취소 시 현재 실행과 대기 큐를 비운다(실패해도 취소는 진행).
+  const useComfy = Boolean(deps.interruptComfy) || process.env.IMAGE_PROVIDER === 'comfyui' || Boolean(process.env.COMFYUI_URL);
+  if (useComfy) {
+    token.onCancel(async () => {
+      const result = await (deps.interruptComfy || comfyControl.interruptComfy)();
+      run.comfy = result;
+    });
+  }
   const promise = new Promise(resolve => {
     const start = () => {
-      execute({ story, options, deps, jobId: job.id, progressService, run, maxI2v })
+      execute({ story, options, deps, jobId: job.id, progressService, run, maxI2v, token })
         .then(resolve)
         .catch(error => {
           run.status = 'error';
@@ -79,19 +91,25 @@ function beginAutopilot(story, options = {}, deps = {}) {
     };
     if (deps.sync) start();
     else setImmediate(start);
-  }).finally(() => { active.delete(key); });
+  }).finally(() => {
+    active.delete(key);
+    cancellationService.release(job.id);
+  });
   active.set(key, { jobId: job.id, promise });
   return { jobId: job.id, promise, run };
 }
 
-async function execute({ story, options = {}, deps = {}, jobId, progressService, run, maxI2v }) {
+async function execute({ story, options = {}, deps = {}, jobId, progressService, run, maxI2v, token }) {
   const shots = story.storyboard.map((shot, index) => ({ ...shot, index }));
   const aspect = normalizeAspect(story.aspect);
   const dims = dimensionsFor(aspect);
   const generateImage = deps.generateImage || (opts => imageGen.generateImage(opts));
   const generateI2v = deps.generateI2v || ((shot, asset, opts) => comfyI2v.generateI2v(shot, asset, opts));
   const saveStory = deps.saveStory || (updated => galleryStore.saveStory(updated));
-  const notify = reportToProgress(jobId, progressService);
+  const report = reportToProgress(jobId, progressService);
+  // 취소된 뒤 늦게 도착한 진행 이벤트는 무시해 canceled 상태를 덮지 않는다.
+  const notify = event => { if (!token?.canceled) report(event); };
+  const guardedProgress = reporter => event => { if (!token?.canceled) reporter(event); };
   const plan = planBatch(shots, { maxI2v });
   const i2vItems = plan.phases.find(phase => phase.id === 'i2v')?.items || [];
   run.i2v.configured = i2vItems.length;
@@ -119,7 +137,7 @@ async function execute({ story, options = {}, deps = {}, jobId, progressService,
         previousStyleHint: index > 0 && shots[index - 1]?.mode === 'flow' ? shots[index - 1].prompt : '',
         scale: shot.scale,
         aspect,
-        onProgress: pollReporter(jobId, index, progressService),
+        onProgress: guardedProgress(pollReporter(jobId, index, progressService)),
       };
       let asset;
       try {
@@ -140,12 +158,27 @@ async function execute({ story, options = {}, deps = {}, jobId, progressService,
       const asset = imageAssets.get(index);
       return generateI2v(shot, asset, {
         aspect, width: dims.width, height: dims.height,
-        onProgress: pollReporter(jobId, index, progressService, { from: 10, to: 95 }),
+        onProgress: guardedProgress(pollReporter(jobId, index, progressService, { from: 10, to: 95 })),
       });
     },
   };
 
-  const result = await runBatch(plan, handlers, { onProgress: event => notify(event) });
+  const result = await runBatch(plan, handlers, { onProgress: event => notify(event), signal: token?.signal });
+
+  // 사용자가 중지하면 다음 컷/단계로 가지 않고, 갤러리도 건드리지 않는다.
+  if (result.canceled || token?.canceled) {
+    run.status = 'canceled';
+    run.error = '사용자가 중지했습니다';
+    run.finishedAt = new Date().toISOString();
+    run.ready = false;
+    run.images = {
+      total: plan.phases.find(phase => phase.id === 'images')?.items.length || shots.length,
+      generated: result.images.filter(item => item.status === 'completed').length,
+      failed: result.images.filter(item => item.status === 'failed').length,
+    };
+    finishIfRunning(progressService, jobId, { status: 'canceled', error: run.error });
+    return run;
+  }
 
   const imageFailures = result.images.filter(item => item.status === 'failed');
   if (imageFailures.length) {
@@ -170,6 +203,13 @@ async function execute({ story, options = {}, deps = {}, jobId, progressService,
       : 'i2v 대상 없음',
   });
 
+  if (token?.canceled) {
+    run.status = 'canceled';
+    run.error = '사용자가 중지했습니다';
+    run.finishedAt = new Date().toISOString();
+    finishIfRunning(progressService, jobId, { status: 'canceled', error: run.error });
+    return run;
+  }
   progressService.updateStage(jobId, 'save', { status: 'running', percent: 10, message: '준비 완료 저장' });
   const nowIso = new Date().toISOString();
   const i2vByIndex = new Map(result.i2v.map(item => [item.index, item]));
@@ -237,6 +277,13 @@ async function execute({ story, options = {}, deps = {}, jobId, progressService,
   if (imageFailures.length) progressService.finishJob(jobId, { status: 'error', error: run.error });
   else progressService.finishJob(jobId, { status: 'done' });
   return run;
+}
+
+function finishIfRunning(progressService, jobId, options) {
+  try {
+    if (typeof progressService.getJob === 'function' && progressService.getJob(jobId)?.status !== 'running') return;
+  } catch { /* missing job is fine */ }
+  try { progressService.finishJob(jobId, options); } catch { /* job may be trimmed */ }
 }
 
 function resetRuns() {

@@ -44,6 +44,9 @@ function planBatch(shots, options = {}) {
  */
 async function runBatch(plan, handlers = {}, options = {}) {
   const notify = event => { try { options.onProgress?.(event); } catch { /* progress must not break render */ } };
+  const signal = options.signal;
+  const aborted = () => Boolean(signal && signal.aborted);
+  let canceled = false;
   let active = 0;
   let peakConcurrency = 0;
   const results = { images: [], i2v: [] };
@@ -54,6 +57,7 @@ async function runBatch(plan, handlers = {}, options = {}) {
 
   const images = imagesPhase.items;
   for (let i = 0; i < images.length; i++) {
+    if (aborted()) { canceled = true; break; }
     const item = images[i];
     notify({ phase: 'images', index: item.index, completed: i, total: images.length,
       percent: images.length ? Math.round((i / images.length) * 100) : 100, status: 'running' });
@@ -69,10 +73,16 @@ async function runBatch(plan, handlers = {}, options = {}) {
     } finally {
       active--;
     }
+    if (aborted()) { canceled = true; break; }
     const last = results.images.at(-1);
     notify({ phase: 'images', index: item.index, completed: i + 1, total: images.length,
       percent: images.length ? Math.round(((i + 1) / images.length) * 100) : 100,
       status: last.status, shotPercent: last.status === 'completed' ? 100 : 0 });
+  }
+
+  // 취소되면 남은 이미지도 i2v도 시작하지 않는다.
+  if (canceled || aborted()) {
+    return { ...results, peakConcurrency, canceled: true };
   }
 
   const runnable = i2vPhase.items.filter(item => !failedImages.has(item.index));
@@ -80,6 +90,7 @@ async function runBatch(plan, handlers = {}, options = {}) {
     results.i2v.push({ index: item.index, status: 'skipped', reason: 'image_failed' });
   }
   for (let i = 0; i < runnable.length; i++) {
+    if (aborted()) { canceled = true; break; }
     const item = runnable[i];
     notify({ phase: 'i2v', index: item.index, completed: i, total: runnable.length,
       percent: runnable.length ? Math.round((i / runnable.length) * 100) : 100, status: 'running' });
@@ -94,13 +105,14 @@ async function runBatch(plan, handlers = {}, options = {}) {
     } finally {
       active--;
     }
+    if (aborted()) { canceled = true; break; }
     const last = results.i2v.at(-1);
     notify({ phase: 'i2v', index: item.index, completed: i + 1, total: runnable.length,
       percent: runnable.length ? Math.round(((i + 1) / runnable.length) * 100) : 100,
       status: last.status, shotPercent: last.status === 'completed' ? 100 : 0 });
   }
 
-  return { ...results, peakConcurrency };
+  return { ...results, peakConcurrency, canceled };
 }
 
 /** runBatch.onProgress를 progress 서비스로 연결한다. */

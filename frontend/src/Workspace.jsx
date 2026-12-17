@@ -80,7 +80,8 @@ function ShotGrid({ board, clips, onSelect, edit, disabled }) {
 }
 
 export default function Workspace({ board, config, clips, actions, videos, busy, voice, timeline, processing, startAt, paused,
-  planError, renderIndex, videoLoading, aspect = '9:16', progressJob = null, autopilotLoading = false }) {
+  planError, renderIndex, videoLoading, aspect = '9:16', progressJob = null, autopilotLoading = false,
+  bakeLoading = false, stopLoading = false }) {
   const [section, setSection] = useState('shots');
   const [grid, setGrid] = useState(false);
   const [picks, setPicks] = useState(board[0].dub?.mapping || {});
@@ -105,6 +106,8 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
         {section === 'shots' && grid && <Tool icon="board" onClick={() => setGrid(false)}>한 컷 보기</Tool>}
         <Button variant="light" disabled={busy || !board.length} loading={autopilotLoading}
           onClick={() => actions.autopilot?.()} leftSection={<Icon name="play" />}>자동 실행</Button>
+        <Button variant="light" disabled={busy || !board.length} loading={bakeLoading}
+          onClick={() => actions.bake?.()} leftSection={<Icon name="film" />}>완제품 굽기</Button>
         <Button className="primary" disabled={busy || !canRender} loading={videoLoading && renderIndex === undefined}
           onClick={() => actions.render()} leftSection={<Icon name="film" />}>
           {paid ? '생성 후 합성' : '완성본 합성'}
@@ -114,13 +117,17 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
     {progressJob && <div className="progress-panel" role="status" aria-live="polite">
       <div className="progress-head">
         <strong>{progressJob.title || '작업 진행'}</strong>
-        <span>{progressJob.percent ?? 0}%</span>
+        <Group gap="xs">
+          <span>{progressJob.percent ?? 0}%</span>
+          {progressJob.status === 'running' && (progressJob.kind === 'autopilot' || progressJob.kind === 'bake') && actions.stopJob && <Button size="compact-xs" variant="light" color="red"
+            loading={stopLoading} disabled={stopLoading} onClick={() => actions.stopJob()}>중지</Button>}
+        </Group>
       </div>
       <progress value={progressJob.percent ?? 0} max={100} />
       <div className="metadata">
         {progressJob.stages?.find(st => st.id === progressJob.stage)?.label || progressJob.stage || ''}
         {progressJob.message ? ' · ' + progressJob.message : ''}
-        {progressJob.status === 'error' ? ' · 오류' : progressJob.status === 'done' ? ' · 완료' : ''}
+        {progressJob.status === 'canceled' ? ' · 중지됨' : progressJob.status === 'error' ? ' · 오류' : progressJob.status === 'done' ? ' · 완료' : ''}
       </div>
       {progressJob.shots?.length > 0 && <div className="progress-shots">
         {progressJob.shots.map(shot => <span key={shot.index} data-status={shot.status}>
@@ -177,7 +184,7 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
           <img src={video.poster || board[0].imageUrl} alt="" /><span className="big-play"><Icon name="play" size={23} /></span>
         </button>
         <div className="row">
-          <h3>{video.url.includes('/mix_') ? '믹스 버전' : '합성 영상'} #{i + 1}</h3>
+          <h3>{video.kind === 'bake' ? '완제품(sian)' : video.url.includes('/mix_') ? '믹스 버전' : '합성 영상'} #{i + 1}</h3>
           <a className="tool" href={video.url} target="_blank" rel="noreferrer" download><Icon name="download" />MP4</a>
         </div>
         <p className="metadata">{new Date(video.createdAt).toLocaleString()}</p>

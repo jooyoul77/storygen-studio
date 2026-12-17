@@ -1,5 +1,6 @@
 const galleryStore = require('../services/galleryStore');
 const autopilot = require('../services/autopilot');
+const bake = require('../services/bake');
 
 function publicRun(run) {
   if (!run) return null;
@@ -28,6 +29,9 @@ exports.startAutopilot = async (req, res) => {
     if (autopilot.isRunning(projectId)) {
       return res.status(409).json({ error: '자동 실행이 이미 진행 중입니다', jobId: autopilot.activeJobId(projectId) });
     }
+    if (bake.isRunning(projectId)) {
+      return res.status(409).json({ error: '완제품 굽기가 진행 중입니다. 먼저 중지하세요', jobId: bake.activeJobId(projectId) });
+    }
     const input = req.body?.options || req.body || {};
     const { jobId } = autopilot.beginAutopilot(story, { maxI2v: input.maxI2v });
     res.status(202).json({ projectId, jobId, progressJobId: jobId, status: 'running' });
@@ -38,4 +42,30 @@ exports.startAutopilot = async (req, res) => {
 
 exports.getAutopilot = (req, res) => {
   res.json({ run: publicRun(autopilot.getRun(req.params.id)) });
+};
+
+exports.startBake = async (req, res) => {
+  try {
+    const projectId = req.params.id;
+    const story = await galleryStore.getStory(projectId);
+    if (!story) return res.status(404).json({ error: '프로젝트를 찾을 수 없습니다' });
+    if (!Array.isArray(story.storyboard) || !story.storyboard.length) {
+      return res.status(400).json({ error: '스토리보드가 비어 있습니다' });
+    }
+    if (bake.isRunning(projectId)) {
+      return res.status(409).json({ error: '완제품 굽기가 이미 진행 중입니다', jobId: bake.activeJobId(projectId) });
+    }
+    if (autopilot.isRunning(projectId)) {
+      return res.status(409).json({ error: '자동 실행이 진행 중입니다. 먼저 중지하세요', jobId: autopilot.activeJobId(projectId) });
+    }
+    const input = req.body?.options || req.body || {};
+    const { jobId } = bake.beginBake(story, { outDir: input.outDir, python: input.python });
+    res.status(202).json({ projectId, jobId, progressJobId: jobId, status: 'running' });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+exports.getBake = (req, res) => {
+  res.json({ run: publicRun(bake.getRun(req.params.id)) });
 };

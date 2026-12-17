@@ -23,6 +23,12 @@ export const getProgressApi = async id => {
   if (!response.ok) throw new Error(data.error || '진행률을 불러오지 못했습니다 (' + response.status + ')');
   return data.job || data;
 };
+export const cancelProgressApi = async id => {
+  const response = await fetch(`${API_BASE_URL}/progress/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || '작업을 중지하지 못했습니다 (' + response.status + ')');
+  return data;
+};
 export const activeProgressApi = async () => {
   const response = await fetch(`${API_BASE_URL}/progress?active=1`);
   const data = await response.json().catch(() => ({}));
@@ -43,6 +49,8 @@ const projectRequest = async (route, method = 'GET', data) => {
 export const getProjectApi = async id => (await projectRequest(encodeURIComponent(id))).story;
 export const startAutopilotApi = (projectId, options = {}) => projectRequest(encodeURIComponent(projectId) + '/autopilot', 'POST', options);
 export const getAutopilotApi = async id => (await projectRequest(encodeURIComponent(id) + '/autopilot')).run;
+export const bakeProjectApi = (projectId, options = {}) => projectRequest(encodeURIComponent(projectId) + '/bake', 'POST', options);
+export const getBakeApi = async id => (await projectRequest(encodeURIComponent(id) + '/bake')).run;
 const bridgeRequest = async (route, data) => {
   const response = await fetch(API_BASE_URL + '/bridge/' + route, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),

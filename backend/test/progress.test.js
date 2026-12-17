@@ -54,6 +54,27 @@ test('weighted stages compute overall percent and finishing reaches 100', () => 
   assert.notEqual(snapshot.updatedAt, job.startedAt);
 });
 
+test('canceled jobs keep partial percent and mark only the running stage', () => {
+  progress.reset();
+  const job = progress.startJob({
+    kind: 'bake', title: '굽기',
+    stages: [{ id: 'export', label: '내보내기', weight: 5 }, { id: 'render', label: '렌더', weight: 95 }],
+    shots: [{ index: 0, label: '컷 1' }],
+  });
+  progress.updateStage(job.id, 'export', { status: 'done' });
+  progress.updateStage(job.id, 'render', { status: 'running', percent: 40 });
+  progress.updateShot(job.id, 0, { status: 'rendering', percent: 50 });
+  const snapshot = progress.finishJob(job.id, { status: 'canceled', error: '사용자가 중지했습니다' });
+  assert.equal(snapshot.status, 'canceled');
+  assert.equal(snapshot.message, '중지됨');
+  assert.equal(snapshot.error, '사용자가 중지했습니다');
+  assert.ok(snapshot.percent > 0 && snapshot.percent < 100);
+  assert.equal(snapshot.stages.find(s => s.id === 'export').status, 'done');
+  assert.equal(snapshot.stages.find(s => s.id === 'render').status, 'canceled');
+  assert.equal(snapshot.shots[0].status, 'pending');
+  assert.equal(progress.listJobs({ active: true }).length, 0);
+});
+
 test('progress API returns snapshots, active jobs, and 404 for unknown ids', async () => {
   progress.reset();
   const job = progress.startJob({ kind: 'sian', title: '조립', stages: [{ id: 'plan', label: '계획', weight: 1 }] });

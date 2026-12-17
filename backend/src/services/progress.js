@@ -103,6 +103,15 @@ function finishJob(jobId, { status = 'done', error = null } = {}) {
     for (const shot of job.shots) { shot.status = 'completed'; shot.percent = 100; }
     job.stage = job.stages.at(-1)?.id || job.stage;
     job.message = '완료';
+  } else if (status === 'canceled') {
+    // 취소는 부분 진행을 그대로 둔다. 진행 중이던 단계만 canceled로 바꾸고, 대기 단계는 pending으로 남긴다.
+    for (const stage of job.stages) {
+      if (stage.status === 'running') stage.status = 'canceled';
+    }
+    for (const shot of job.shots) {
+      if (shot.status === 'rendering') shot.status = 'pending';
+    }
+    job.message = '중지됨';
   } else {
     for (const stage of job.stages) {
       if (stage.status === 'running') stage.status = 'error';

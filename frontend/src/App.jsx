@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { generateStoryboardApi, generateVideoApi, listGalleryApi, saveGalleryApi, deleteGalleryApi,
   regenerateShotImageApi, loadConfig, previewApi, getProgressApi, importBridgeApi, exportBridgeApi,
-  exportSianApi, startAutopilotApi, getProjectApi } from './api';
+  exportSianApi, startAutopilotApi, getProjectApi, bakeProjectApi, cancelProgressApi } from './api';
 import { ShotEditor, ClipReview, MixPanel, ready } from './Studio';
 import { exportProject, importProject, isValidDuration } from './project';
 import { voiceTimeline } from './VoiceDesk';
@@ -75,12 +75,14 @@ function App() {
   const [projectMeta, setProjectMeta] = useState({});
   const [progressJob, setProgressJob] = useState(null);
   const [autopilotLoading, setAutopilotLoading] = useState(false);
+  const [bakeLoading, setBakeLoading] = useState(false);
+  const [stopLoading, setStopLoading] = useState(false);
   const [sianExport, setSianExport] = useState(null);
   const timeline = storyboard ? voiceTimeline(storyboard, clips) : [];
   const voice = storyboard?.[0]?.dub?.key === JSON.stringify(timeline) ? storyboard[0].dub : undefined;
   const matchesVideo = clips.length > 0 && videos.some(v => v.url === fullscreenVideo &&
     JSON.stringify(v.clipKeys) === JSON.stringify(clips.map(c => c.key)));
-  const busy = loading || videoLoading || saving || autopilotLoading;
+  const busy = loading || videoLoading || saving || autopilotLoading || bakeLoading;
   const single = config?.imageProvider === 'minimax' && !/^MiniMax-H3-Image/i.test(config.image);
   const complete = storyboard?.every(ready);
   const library = React.useMemo(() => {
@@ -164,9 +166,10 @@ function App() {
   }, [progressJob?.id, progressJob?.status]);
 
   useEffect(() => {
-    if (!autopilotLoading || !progressJob?.id || progressJob.status === 'running') return;
-    if (progressJob.status !== 'done' && progressJob.status !== 'error') return;
+    const activeRun = autopilotLoading || bakeLoading;
+    if (!activeRun || !progressJob?.id || progressJob.status === 'running') return;
     let active = true;
+    const label = bakeLoading ? '완제품 굽기' : '자동 실행';
     const refresh = async () => {
       try {
         if (currentStoryId) {
@@ -177,13 +180,16 @@ function App() {
             setDirty(false);
           }
         }
-        if (active) setNotice(progressJob.status === 'done' ? '자동 실행이 끝났습니다' : '자동 실행 중 오류가 있습니다');
+        if (!active) return;
+        if (progressJob.status === 'canceled') setNotice('작업을 중지했습니다');
+        else if (progressJob.status === 'error') setNotice(label + ' 중 오류가 있습니다');
+        else setNotice(bakeLoading ? '완제품 굽기가 끝났습니다. 결과물 탭에서 재생하세요' : '자동 실행이 끝났습니다');
       } catch (err) { if (active) setError(err.message); }
-      finally { if (active) setAutopilotLoading(false); }
+      finally { if (active) { setAutopilotLoading(false); setBakeLoading(false); } }
     };
     refresh();
     return () => { active = false; };
-  }, [autopilotLoading, progressJob?.id, progressJob?.status, currentStoryId]);
+  }, [autopilotLoading, bakeLoading, progressJob?.id, progressJob?.status, currentStoryId]);
 
   const returnTarget = React.useRef(null);
   useEffect(() => {
@@ -207,6 +213,8 @@ function App() {
     setProjectMeta({});
     setProgressJob(null);
     setAutopilotLoading(false);
+    setBakeLoading(false);
+    setStopLoading(false);
     setSianExport(null);
     setError(null);
     setNotice('');
@@ -435,6 +443,33 @@ function App() {
     }
   };
 
+  const startBake = async () => {
+    if (!storyboard || busy) return;
+    setBakeLoading(true);
+    setError(null);
+    try {
+      const id = await persist();
+      const result = await bakeProjectApi(id, {});
+      setProgressJob({ id: result.jobId, kind: 'bake', title: '완제품 굽기', status: 'running', percent: 0, stages: [], shots: [] });
+      setNotice('완제품 굽기를 시작했습니다');
+    } catch (err) {
+      setError(err.message);
+      setBakeLoading(false);
+    }
+  };
+
+  const stopJob = async () => {
+    if (!progressJob?.id || progressJob.status !== 'running' || stopLoading) return;
+    setStopLoading(true);
+    setError(null);
+    try {
+      const result = await cancelProgressApi(progressJob.id);
+      if (result.job) setProgressJob(result.job);
+      setNotice(result.canceled ? '작업을 중지했습니다' : '이미 끝난 작업입니다');
+    } catch (err) { setError(err.message); }
+    finally { setStopLoading(false); }
+  };
+
   const openBridgeFile = async event => {
     const file = event.target.files[0];
     event.target.value = '';
@@ -476,6 +511,8 @@ function App() {
     hold: () => saveChanges(storyboard.map(s => s.locked ? s : { ...s, mode: 'hold', cutReason: undefined })),
     dub: dub => updateShot(0, { ...storyboard[0], dub }),
     autopilot: startAutopilot,
+    bake: startBake,
+    stopJob,
   };
 
   const saveRef = React.useRef();
@@ -531,7 +568,8 @@ function App() {
       {storyboard ? <Workspace board={storyboard} startAt={startAt}
         paused={!!(settings || fullscreenVideo || showLogs || editing !== null || leaving || previewImage || reviewIndex !== null)} timeline={timeline} voice={voice} config={config} clips={clips}
         videos={videos} processing={processing} busy={busy} actions={actions} planError={planError}
-        renderIndex={renderIndex} videoLoading={videoLoading} aspect={aspect} progressJob={progressJob} autopilotLoading={autopilotLoading} /> :
+        renderIndex={renderIndex} videoLoading={videoLoading} aspect={aspect} progressJob={progressJob} autopilotLoading={autopilotLoading}
+        bakeLoading={bakeLoading} stopLoading={stopLoading} /> :
         <main><Start config={config} configFailed={configFailed} stories={savedStories} galleryLoading={galleryLoading} busy={busy} loading={loading}
           onCreate={handleSubmit} onOpen={open} onRemove={setRemoving} onSample={startSample}
           onPreview={shots => { setPreviewIndex(0); setPreviewBoard(shots); }}
