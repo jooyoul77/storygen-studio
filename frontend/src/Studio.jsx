@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from '@mantine/core';
+import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Text, Textarea } from '@mantine/core';
 import { Icon } from './Controls';
 import { uploadImage, reviewApi, mixApi } from './api';
 
@@ -103,7 +103,7 @@ export function ShotEditor({ shot, index, last, config, single, library, onSave,
   };
   const modes = Object.entries(labels).filter(([value]) =>
     (value !== 'flow' || !last) && (value !== 'reference' || config?.videoProvider === 'minimax'));
-  return <Modal opened onClose={close} title={'编辑第 ' + (index + 1) + ' 镜'} size="lg" centered
+  return <Modal opened onClose={close} title={'컷 ' + (index + 1) + ' 편집'} size="lg" centered
     classNames={{ body: 'editor-body' }}>
     {discard ? <Stack>
       <p>这个镜头有未保存的修改，确定放弃吗？</p>
@@ -125,10 +125,16 @@ export function ShotEditor({ shot, index, last, config, single, library, onSave,
         {draft.previous && <Button size="xs" disabled={busy} variant="subtle" onClick={() => replace(draft.previous)}>切换上一版</Button>}
       </Group>
       <Group grow align="flex-end">
-        <Select label="剪辑方式" data={modes.map(([value, label]) => ({ value, label }))} value={draft.mode}
+        <Select label="剪辑 방식" data={modes.map(([value, label]) => ({ value, label }))} value={draft.mode}
           disabled={busy} allowDeselect={false} onChange={mode => change({ mode, cutReason: undefined })} />
-        <Select label="时长" value={String(draft.duration)} disabled={busy} allowDeselect={false}
-          data={[4, 6, 8].map(n => ({ value: String(n), label: n + ' 秒' }))} onChange={n => change({ duration: Number(n) })} />
+        <div>
+          <NumberInput label="길이(초)" value={draft.duration} min={1} max={15} step={0.5} decimalScale={1}
+            disabled={busy} onChange={n => change({ duration: typeof n === 'number' ? n : (Number(n) || 6) })} />
+          <Group gap={4} mt={4}>
+            {[3, 4, 5, 6, 7].map(n => <Button key={n} size="compact-xs" variant={draft.duration === n ? 'filled' : 'light'}
+              disabled={busy} onClick={() => change({ duration: n })}>{n}초</Button>)}
+          </Group>
+        </div>
       </Group>
       {draft.mode !== 'hold' && <Textarea label="动作、运镜与声音" value={draft.motion || ''}
         disabled={busy} onChange={e => change({ motion: e.target.value })} autosize minRows={2} maxRows={4} />}

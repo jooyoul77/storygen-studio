@@ -3,6 +3,7 @@ const { comfyImage } = require('./comfyImage');
 const { fetch } = require('undici');
 const { models, hasKey, gemini } = require('./models');
 const { storeImage, readImage, resolveAsset } = require('./assets');
+const { normalizeAspect, dimensionsFor } = require('./aspect');
 
 const baseStyle = process.env.GEMINI_IMAGE_STYLE || 'Cinematic neon-noir, teal-magenta palette, volumetric rain and fog, soft bloom, anamorphic lens, shallow depth of field, subtle film grain';
 
@@ -24,14 +25,14 @@ function referencesFor(items = []) {
 
 const dataUri = part => 'data:' + part.mimeType + ';base64,' + part.data;
 
-async function miniMaxImage(model, prompt, parts) {
+async function miniMaxImage(model, prompt, parts, aspect = '9:16') {
   const apiKey = process.env.MINIMAX_API_KEY;
   if (!hasKey(apiKey)) throw new Error('请先配置 MiniMax 图片密钥');
   const base = process.env.MINIMAX_IMAGE_API_HOST?.trim() ||
     (process.env.MINIMAX_API_REGION === 'cn_zh' ? 'https://api.minimaxi.com/v1' : 'https://api.minimax.io/v1');
   const h3 = /^MiniMax-H3-Image/i.test(model);
   const asUrl = process.env.MINIMAX_IMAGE_RESPONSE_FORMAT === 'url';
-  const body = { model, prompt, aspect_ratio: '16:9', n: 1,
+  const body = { model, prompt, aspect_ratio: aspect, n: 1,
     response_format: asUrl ? 'url' : h3 ? 'b64_json' : 'base64' };
   let endpoint = '/image_generation';
   if (h3) {
@@ -58,13 +59,13 @@ async function miniMaxImage(model, prompt, parts) {
   return Buffer.from(await image.arrayBuffer());
 }
 
-async function grokImage(model, prompt, parts) {
+async function grokImage(model, prompt, parts, aspect = '9:16') {
   const images = parts.map(part => ({ type: 'image_url', url: dataUri(part) }));
   const input = images.length === 1 ? { image: images[0] } : images.length ? { images } : {};
   const json = await grok.request(images.length ? '/images/edits' : '/images/generations', {
     method: 'POST',
     body: JSON.stringify({
-      model, prompt, ...input, n: 1, aspect_ratio: '16:9',
+      model, prompt, ...input, n: 1, aspect_ratio: aspect,
       resolution: process.env.XAI_IMAGE_RESOLUTION?.trim() || '1k', response_format: 'b64_json',
     }),
   });
@@ -75,12 +76,15 @@ async function grokImage(model, prompt, parts) {
   throw new Error('Grok 未返回图片');
 }
 
-async function generateImage({ prompt, previousStyleHint, style, references, heroSubject, scale }) {
+async function generateImage({ prompt, previousStyleHint, style, references, heroSubject, scale, aspect, onProgress, timeoutMs }) {
   const { imageProvider, image } = models();
   const refs = referencesFor(references);
   const parts = refs.map(readImage);
+  const resolvedAspect = normalizeAspect(aspect);
+  const dims = dimensionsFor(resolvedAspect);
+  const frameLabel = resolvedAspect === '9:16' ? 'vertical 9:16' : 'horizontal 16:9';
   const text = [
-    'Create a single cinematic 16:9 storyboard frame without captions or text.',
+    'Create a single cinematic ' + frameLabel + ' storyboard frame (' + dims.width + 'x' + dims.height + ') without captions or text.',
     'Style: ' + (style?.trim() || baseStyle),
     scale && 'Shot scale: ' + scale,
     refs.length && 'Use each reference solely for its assigned identity, setting or object. Never blend identities or duplicate a subject. Keep identifying clothing, colors and proportions distinct.',
@@ -89,12 +93,14 @@ async function generateImage({ prompt, previousStyleHint, style, references, her
     ...refs.map((ref, i) => 'Image ' + (i + 1) + ' is a ' + ref.kind + ' reference: ' + ref.name + ' ' + ref.traits),
     'Frame: ' + prompt,
   ].filter(Boolean).join('\n');
-  if (imageProvider === 'grok') return storeImage(await grokImage(image, text, parts));
-  if (imageProvider === 'comfyui') return storeImage(await comfyImage(text, parts));
-  if (imageProvider === 'minimax') return storeImage(await miniMaxImage(image, text, parts));
+  if (imageProvider === 'grok') return storeImage(await grokImage(image, text, parts, resolvedAspect));
+  if (imageProvider === 'comfyui') return storeImage(await comfyImage(text, parts, {
+    aspect: resolvedAspect, width: dims.width, height: dims.height, onProgress, timeoutMs,
+  }));
+  if (imageProvider === 'minimax') return storeImage(await miniMaxImage(image, text, parts, resolvedAspect));
   if (imageProvider !== 'gemini' || !hasKey(process.env.GEMINI_API_KEY)) throw new Error('请先配置图片模型和密钥');
   const response = await gemini(image, [...parts.map(inlineData => ({ inlineData })), { text }], {
-    responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '16:9' },
+    responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: resolvedAspect },
   });
   const data = response.candidates?.flatMap(c => c.content?.parts || [])
     .find(part => !part.thought && part.inlineData?.data)?.inlineData.data;

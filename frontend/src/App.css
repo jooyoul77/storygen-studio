@@ -363,3 +363,14 @@ input::placeholder, textarea::placeholder, .mantine-Input-input::placeholder { c
   .workspace-actions .tool { font-size: 13px; }
   .editor-body .mantine-Button-root { min-height: 40px; }
 }
+
+/* 진행률 패널 (단계·컷별 상태) */
+.progress-panel { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+.progress-panel .progress-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 14px; }
+.progress-panel progress { width: 100%; height: 10px; }
+.progress-panel .metadata { margin-top: 6px; }
+.progress-shots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.progress-shots span { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rule); }
+.progress-shots span[data-status="completed"] { background: #e8f5e9; border-color: #a5d6a7; }
+.progress-shots span[data-status="rendering"] { background: #fff8e1; border-color: #ffe082; }
+.progress-shots span[data-status="error"] { background: #ffebee; border-color: #ef9a9a; }

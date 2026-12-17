@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { generateStoryboardApi, generateVideoApi, listGalleryApi, saveGalleryApi, deleteGalleryApi,
-  regenerateShotImageApi, loadConfig, previewApi } from './api';
+  regenerateShotImageApi, loadConfig, previewApi, getProgressApi, importBridgeApi, exportBridgeApi } from './api';
 import { ShotEditor, ClipReview, MixPanel, ready } from './Studio';
-import { exportProject, importProject } from './project';
+import { exportProject, importProject, isValidDuration } from './project';
 import { voiceTimeline } from './VoiceDesk';
 import VideoLogs from './VideoLogs';
-import { Alert, Button, Group, Modal, Stack, TextInput, Textarea } from '@mantine/core';
+import { Alert, Button, Group, Modal, Select, Stack, TextInput, Textarea } from '@mantine/core';
 import { Icon, Tool, imageName } from './Controls';
 import Start, { exampleBoard } from './Start';
 import Workspace from './Workspace';
 import Player from './Player';
 
 const initialDraft = {
-  mode: 'manual', source: '', count: 6, sampleCount: 4, sampleDuration: '6', target: '', style: 'filmic', custom: '', refs: [], planOnly: true, sample: 'lighthouse',
+  mode: 'manual', source: '', count: 6, sampleCount: 4, sampleDuration: '6', target: '', style: 'filmic', custom: '', refs: [], planOnly: true, sample: 'lighthouse', aspect: '9:16',
 };
 const stylePresets = [
     { value: 'cyberpunk', label: '赛博朋克/霓虹', text: 'Cinematic neon-noir, teal-magenta palette, volumetric rain and fog, soft bloom, anamorphic lens, shallow depth of field, film grain' },
@@ -70,6 +70,9 @@ function App() {
   const [planError, setPlanError] = useState('');
   const [saving, setSaving] = useState(false);
   const [processing, setProcessing] = useState(null);
+  const [aspect, setAspect] = useState('9:16');
+  const [projectMeta, setProjectMeta] = useState({});
+  const [progressJob, setProgressJob] = useState(null);
   const timeline = storyboard ? voiceTimeline(storyboard, clips) : [];
   const voice = storyboard?.[0]?.dub?.key === JSON.stringify(timeline) ? storyboard[0].dub : undefined;
   const matchesVideo = clips.length > 0 && videos.some(v => v.url === fullscreenVideo &&
@@ -138,13 +141,24 @@ function App() {
   useEffect(() => {
     if (!complete) return;
     let active = true;
-    const refresh = () => previewApi(storyboard)
+    const refresh = () => previewApi(storyboard, aspect)
       .then(items => { if (active) { setClips(items); setPlanError(''); } })
       .catch(err => { if (active) setPlanError(err.message); });
     refresh();
     const timer = videoLoading && setInterval(refresh, 2500);
     return () => { active = false; clearInterval(timer); };
-  }, [storyboard, videoLoading, complete]);
+  }, [storyboard, videoLoading, complete, aspect]);
+
+  useEffect(() => {
+    if (!progressJob?.id || progressJob.status !== 'running') return;
+    let active = true;
+    const tick = () => getProgressApi(progressJob.id)
+      .then(job => { if (active) setProgressJob(prev => (prev?.id === job.id ? job : prev)); })
+      .catch(() => {});
+    tick();
+    const timer = setInterval(tick, 1500);
+    return () => { active = false; clearInterval(timer); };
+  }, [progressJob?.id, progressJob?.status]);
 
   const returnTarget = React.useRef(null);
   useEffect(() => {
@@ -164,6 +178,9 @@ function App() {
     setTitle('');
     installBoard(null);
     setVideos([]);
+    setAspect('9:16');
+    setProjectMeta({});
+    setProgressJob(null);
     setError(null);
     setNotice('');
     setCurrentStoryId(null);
@@ -179,11 +196,18 @@ function App() {
     setStartAt(initial);
     const book = project.storyboard.map((shot, index) => ({
       ...shot, mode: shot.mode || (index < project.storyboard.length - 1 ? 'flow' : 'cut'),
-      duration: [4, 6, 8].includes(Number(shot.duration)) ? Number(shot.duration) : 6,
+      duration: isValidDuration(Number(shot.duration)) ? Number(shot.duration) : 6,
     }));
+    const meta = {};
+    for (const key of ['slug', 'brand', 'style_lock', 'character_lock', 'fps']) {
+      if (project[key] !== undefined) meta[key] = project[key];
+    }
     setNotice('');
     setTitle(project.title);
     setStyle(project.style || '');
+    setAspect(project.aspect === '16:9' ? '16:9' : '9:16');
+    setProjectMeta(meta);
+    setProgressJob(null);
     setCurrentStoryId(project.id || null);
     setDirty(!project.id);
     setVideos(project.videos || []);
@@ -200,9 +224,9 @@ function App() {
       const script = draft.source.trim();
       const visualStyle = draft.style === 'custom' ? draft.custom : stylePresets.find(p => p.value === draft.style)?.text;
       const board = await generateStoryboardApi(script, count, visualStyle, draft.refs, draft.planOnly || !config.imageAvailable,
-        draft.target ? Number(draft.target) : undefined, draft.mode === 'manual');
+        draft.target ? Number(draft.target) : undefined, draft.mode === 'manual', draft.aspect || '9:16');
       const name = script.split(/[|｜\n]/)[0].trim().replace(/[。！.]$/, '').slice(0, 40);
-      open({ title: name || '未命名项目', style: visualStyle, storyboard: board });
+      open({ title: name || '未命名项目', style: visualStyle, storyboard: board, aspect: draft.aspect || '9:16' });
       setReferences(draft.refs);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
@@ -220,7 +244,7 @@ function App() {
     const saved = await saveGalleryApi({
       id: id || undefined, title,
       createdAt: savedStories.find(s => s.id === id)?.createdAt || new Date().toISOString(),
-      shotCount: board.length, storyboard: board, style, videos: nextVideos,
+      shotCount: board.length, storyboard: board, style, videos: nextVideos, aspect,
     });
     setSavedStories(prev => [saved, ...prev.filter(s => s.id !== saved.id)]);
     setCurrentStoryId(saved.id);
@@ -248,7 +272,13 @@ function App() {
     setError(null);
     try {
       const id = await persist();
-      const result = await generateVideoApi(storyboard, index, clips.map(c => c.key));
+      const result = await generateVideoApi(storyboard, index, clips.map(c => c.key), aspect);
+      if (result.progressJobId) {
+        setProgressJob(prev => {
+          if (prev?.id === result.progressJobId) return prev;
+          return { id: result.progressJobId, kind: 'video', title: '영상 렌더', status: 'running', percent: 0, stages: [], shots: [] };
+        });
+      }
       setClips(result.clips);
       if (result.videoUrl && !videos.some(v => v.url === result.videoUrl)) {
         const updated = [...videos, { url: result.videoUrl, clipKeys: result.clips.map(c => c.key), poster: storyboard[0].imageUrl, createdAt: new Date().toISOString() }];
@@ -326,8 +356,47 @@ function App() {
   const downloadProject = async () => {
     setSaving(true);
     setError(null);
-    try { await exportProject(title, style, storyboard); setNotice('已导出分镜、素材和台词，成片请单独下载'); }
+    try {
+      await exportProject(title, style, storyboard, { aspect, ...projectMeta });
+      setNotice('분镜·素材·대사를 내보냈습니다. 영상은 따로 내려받으세요');
+    }
     catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  };
+
+  const downloadBridge = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const { bridge } = await exportBridgeApi({ title, style, storyboard, aspect, ...projectMeta });
+      const blob = new Blob([JSON.stringify(bridge, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = (bridge.project.slug || 'shots.bridge') + '.bridge.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      setNotice('브리지 계약(shots.bridge.json)을 내보냈습니다');
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  };
+
+  const openBridgeFile = async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file || busy) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const bridge = JSON.parse(await file.text());
+      const { project, assets } = await importBridgeApi(bridge);
+      const board = project.storyboard.map((shot, i) => {
+        const assetId = shot.still?.assetId || shot.assetId;
+        const imageUrl = assetId ? assets?.[assetId] : undefined;
+        return { ...shot, shot: i + 1, assetId: imageUrl ? assetId : undefined, imageUrl, status: imageUrl ? 'ready' : 'draft' };
+      });
+      open({ ...project, storyboard: board });
+      setNotice('브리지 계약을 가져왔습니다');
+    } catch (err) { setError(err.message); }
     finally { setSaving(false); }
   };
 
@@ -372,18 +441,24 @@ function App() {
       <div className="top-inner row">
         {storyboard ? <div className="title-group">
           <Tool icon="back" label="返回项目首页" disabled={busy} onClick={home} />
-          <button type="button" id="project-title" disabled={busy} title="编辑项目名称与风格"
-            onClick={() => setSettings({ title, style })}><span>{title}</span><Icon name="edit" size={15} /></button>
+          <button type="button" id="project-title" disabled={busy} title="프로젝트 이름·스타일·비율 편집"
+            onClick={() => setSettings({ title, style, aspect })}><span>{title}</span><Icon name="edit" size={15} /></button>
           <span className="save-state" role="status">{saving ? '处理中…' : dirty ? '未保存' : '已保存'}</span>
         </div> : <div className="brand"><img src="/storygen.svg" alt="" />StoryGen <em>Atelier</em></div>}
         <div className="header-actions">
           {storyboard ? <>
-            <Tool icon="save" disabled={busy} label="保存项目" onClick={() => handleSaveStory()}>保存{dirty && <i className="dirty-dot" aria-hidden="true" />}</Tool>
-            <Tool icon="download" disabled={busy} label="导出项目" onClick={downloadProject}><span>导出项目</span></Tool>
-          </> : <label className="tool asset-upload"><Icon name="up" />导入分镜
-            <input type="file" accept=".json" aria-label="导入分镜" onChange={openProject} disabled={busy || !config} />
-          </label>}
-          <Tool icon="history" label="生成日志" onClick={() => setShowLogs(true)}><span>生成日志</span></Tool>
+            <Tool icon="save" disabled={busy} label="저장" onClick={() => handleSaveStory()}>저장{dirty && <i className="dirty-dot" aria-hidden="true" />}</Tool>
+            <Tool icon="download" disabled={busy} label="프로젝트 내보내기" onClick={downloadProject}><span>내보내기</span></Tool>
+            <Tool icon="download" disabled={busy} label="브리지 내보내기" onClick={downloadBridge}><span>브리지</span></Tool>
+          </> : <>
+            <label className="tool asset-upload"><Icon name="up" />프로젝트 가져오기
+              <input type="file" accept=".json" aria-label="프로젝트 가져오기" onChange={openProject} disabled={busy || !config} />
+            </label>
+            <label className="tool asset-upload"><Icon name="up" />브리지 가져오기
+              <input type="file" accept=".json" aria-label="브리지 가져오기" onChange={openBridgeFile} disabled={busy || !config} />
+            </label>
+          </>}
+          <Tool icon="history" label="생성 로그" onClick={() => setShowLogs(true)}><span>생성 로그</span></Tool>
         </div>
       </div>
     </header>
@@ -399,7 +474,7 @@ function App() {
       {storyboard ? <Workspace board={storyboard} startAt={startAt}
         paused={!!(settings || fullscreenVideo || showLogs || editing !== null || leaving || previewImage || reviewIndex !== null)} timeline={timeline} voice={voice} config={config} clips={clips}
         videos={videos} processing={processing} busy={busy} actions={actions} planError={planError}
-        renderIndex={renderIndex} videoLoading={videoLoading} /> :
+        renderIndex={renderIndex} videoLoading={videoLoading} aspect={aspect} progressJob={progressJob} /> :
         <main><Start config={config} configFailed={configFailed} stories={savedStories} galleryLoading={galleryLoading} busy={busy} loading={loading}
           onCreate={handleSubmit} onOpen={open} onRemove={setRemoving} onSample={startSample}
           onPreview={shots => { setPreviewIndex(0); setPreviewBoard(shots); }}
@@ -411,23 +486,27 @@ function App() {
     {reviewIndex !== null && clips[reviewIndex] && <ClipReview storyboard={storyboard} index={reviewIndex}
       clip={clips[reviewIndex]} model={config.review} onClose={() => setReviewIndex(null)} />}
     <Modal opened={!!previewBoard} title="静帧预演" size="xl" centered onClose={() => setPreviewBoard(null)}>
-      {previewBoard && <Player board={previewBoard} select={setPreviewIndex} index={previewIndex} autoPlay preview />}
+      {previewBoard && <Player board={previewBoard} select={setPreviewIndex} index={previewIndex} autoPlay preview aspect={aspect} />}
     </Modal>
-    <Modal opened={!!settings} onClose={() => setSettings(null)} title="项目设置" centered>
+    <Modal opened={!!settings} onClose={() => setSettings(null)} title="프로젝트 설정" centered>
       {settings && <form onSubmit={e => {
         e.preventDefault();
         if (!settings.title.trim()) return;
-        if (title !== settings.title.trim() || style !== settings.style) setDirty(true);
+        if (title !== settings.title.trim() || style !== settings.style || aspect !== settings.aspect) setDirty(true);
         setTitle(settings.title.trim());
         setStyle(settings.style);
+        setAspect(settings.aspect === '16:9' ? '16:9' : '9:16');
         setSettings(null);
       }}>
         <Stack>
-          <TextInput label="项目名称" data-autofocus value={settings.title} required
+          <TextInput label="프로젝트 이름" data-autofocus value={settings.title} required
             onChange={e => setSettings({ ...settings, title: e.target.value })} />
+          <Select label="화면 비율" value={settings.aspect} allowDeselect={false}
+            data={[{ value: '9:16', label: '9:16 쇼츠 (1080×1920)' }, { value: '16:9', label: '16:9 롱폼 (1920×1080)' }]}
+            onChange={value => setSettings({ ...settings, aspect: value })} />
           <Textarea label="画面风格" description="下次生成或重绘图片时生效。" value={settings.style}
             onChange={e => setSettings({ ...settings, style: e.target.value })} autosize minRows={2} maxRows={6} />
-          <Button type="submit" className="primary" disabled={!settings.title.trim()}>应用修改</Button>
+          <Button type="submit" className="primary" disabled={!settings.title.trim()}>적용</Button>
         </Stack>
       </form>}
     </Modal>

@@ -3,7 +3,7 @@ import { Icon, Tool, clock, pad } from './Controls';
 import { ready } from './Studio';
 
 export default function Player({ board, clips = [], voice, index, select, preview, edit, autoPlay = false,
-  disabled = false, onZoom, onGrid, processing }) {
+  disabled = false, onZoom, onGrid, processing, aspect = '9:16' }) {
   const selected = useRef(null);
   const sound = useRef(null);
   const [playing, setPlaying] = useState(autoPlay);
@@ -70,7 +70,7 @@ export default function Player({ board, clips = [], voice, index, select, previe
   };
   return <section className="player" aria-label="画面预览">
     {voiceUrl && <audio preload="metadata" ref={sound} muted={muted} src={voiceUrl} />}
-    <div className="stage">
+    <div className="stage" style={{ aspectRatio: aspect === '16:9' ? '16 / 9' : '9 / 16' }}>
       {ready(shot) ? <button type="button" className="stage-frame" aria-label={playing ? '暂停画面' : onZoom ? '放大当前画面' : '继续预演'}
         onClick={() => playing ? setPlaying(false) : onZoom ? onZoom(shot, index) : setPlaying(canPlay)}>
         <img src={shot.imageUrl} alt={shot.description} />

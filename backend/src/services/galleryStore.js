@@ -1,9 +1,5 @@
-const path = require('path');
-const Database = require('better-sqlite3');
-const { dataDir, compactShot } = require('./assets');
-const dbPath = path.join(dataDir, 'gallery.db');
-
-const db = new Database(dbPath);
+const { compactShot } = require('./assets');
+const { db } = require('./db');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS stories (
@@ -33,6 +29,15 @@ if (!hasVideosColumn) {
   db.exec('ALTER TABLE stories ADD COLUMN videos TEXT;');
 }
 
+// Add aspect column if it does not exist (idempotent)
+const hasAspectColumn = db
+  .prepare("PRAGMA table_info(stories)")
+  .all()
+  .some((row) => row.name === 'aspect');
+if (!hasAspectColumn) {
+  db.exec("ALTER TABLE stories ADD COLUMN aspect TEXT DEFAULT '9:16';");
+}
+
 const toStory = (row) => ({
   id: row.id,
   title: row.title,
@@ -41,6 +46,7 @@ const toStory = (row) => ({
   storyboard: JSON.parse(row.storyboard || '[]').map(compactShot),
   style: row.style || null,
   videos: JSON.parse(row.videos || '[]'),
+  aspect: row.aspect || '9:16',
 });
 
 const getStories = async () => {
@@ -52,15 +58,16 @@ exports.getStories = getStories;
 exports.saveStory = async (story) => {
   story.storyboard = story.storyboard.map(compactShot);
   db.prepare(
-    `INSERT INTO stories (id, title, createdAt, shotCount, storyboard, style, videos)
-     VALUES (@id, @title, @createdAt, @shotCount, @storyboard, @style, @videos)
+    `INSERT INTO stories (id, title, createdAt, shotCount, storyboard, style, videos, aspect)
+     VALUES (@id, @title, @createdAt, @shotCount, @storyboard, @style, @videos, @aspect)
      ON CONFLICT(id) DO UPDATE SET
        title=excluded.title,
        createdAt=excluded.createdAt,
        shotCount=excluded.shotCount,
        storyboard=excluded.storyboard,
        style=excluded.style,
-       videos=excluded.videos`
+       videos=excluded.videos,
+       aspect=excluded.aspect`
   ).run({
     id: story.id,
     title: story.title,
@@ -69,6 +76,7 @@ exports.saveStory = async (story) => {
     storyboard: JSON.stringify(story.storyboard || []),
     style: story.style || null,
     videos: JSON.stringify(story.videos || []),
+    aspect: story.aspect || '9:16',
   });
   return story;
 };

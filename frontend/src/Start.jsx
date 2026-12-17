@@ -11,7 +11,7 @@ const example = [
   ['回信', '两个机器人望向窗外的星星。', 'narrator', '原来，夜空也会给守灯人回信。', 'wide', 4],
 ];
 const lighthouse = {
-  title: '灯塔来信', style: '电影感手工微缩模型，旧黄铜与搪瓷，深蓝暮色，温暖灯光，16:9',
+  title: '灯塔来信', style: '电影感手工微缩模型，旧黄铜与搪瓷，深蓝暮色，温暖灯光，9:16 세로',
   storyboard: example.map(([description, prompt, speaker, line, scale, duration], i) => ({
     shot: i + 1, description, prompt, speaker, line, scale, duration, shotStory: prompt,
     scene: '灯塔', mode: 'hold', imageUrl: '/lighthouse/' + pad(i + 1) + '.webp', status: 'ready',
@@ -90,6 +90,7 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
   const [search, setSearch] = useState('');
   const update = changes => setDraft(prev => ({ ...prev, ...changes }));
   const { source, mode, count, target, style, custom, refs, planOnly, sample } = draft;
+  const aspect = draft.aspect === '16:9' ? '16:9' : '9:16';
   const manual = mode === 'manual';
   const demo = mode === 'sample';
   const lines = source.split(/\r?\n/).filter(s => s.trim()).length;
@@ -129,8 +130,8 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
           <span>继续编辑<Icon name="next" size={16} /></span>
         </button>}
         <div className="row heading-row">
-          <h1>新建项目</h1>
-          {stories.length > 0 && <Tool icon="folder" onClick={() => setAllOpen(true)} disabled={busy || !config}>项目库 · {stories.length}</Tool>}
+          <h1>새 프로젝트</h1>
+          {stories.length > 0 && <Tool icon="folder" onClick={() => setAllOpen(true)} disabled={busy || !config}>프로젝트 목록 · {stories.length}</Tool>}
         </div>
         {config ? <form onSubmit={submit}>
           <fieldset disabled={busy}>
@@ -146,11 +147,10 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
                 {item === selected && <Icon name="check" />}
               </button>)}
               {customSample && <div className="form-controls">
-                <NumberInput label="镜头数量" allowDecimal={false} min={2} max={12} value={sampleCount}
+                <NumberInput label="컷 수" allowDecimal={false} min={2} max={12} value={sampleCount}
                   onChange={value => update({ sampleCount: value })} />
-                <Select label="单镜时长" value={sampleDuration} allowDeselect={false} disabled={busy}
-                  data={['4', '6', '8'].map(value => ({ value, label: value + ' 秒' }))}
-                  onChange={value => update({ sampleDuration: value })} />
+                <NumberInput label="컷 길이(초)" min={1} max={15} step={0.5} decimalScale={1} value={Number(sampleDuration)}
+                  onChange={value => update({ sampleDuration: String(value === '' ? 6 : value) })} />
               </div>}
               <p>从现有画面开始，自由修改镜头、配音和剪辑。示例不会覆盖已保存的项目。</p>
             </div> : <>
@@ -170,13 +170,18 @@ export default function Start({ config, configFailed, stories, galleryLoading, b
                 </p>
               </div>
               <div className="form-controls">
-                {manual ? <div className="count-readout">镜头数量<strong>{lines || '自动识别'}{lines ? ' 镜' : ''}</strong></div> :
-                  <NumberInput label="镜头数量" allowDecimal={false} min={2} max={12} value={count}
+                {manual ? <div className="count-readout">컷 수<strong>{lines || '자동'}{lines ? ' 컷' : ''}</strong></div> :
+                  <NumberInput label="컷 수" allowDecimal={false} min={2} max={12} value={count}
                     onChange={val => update({ count: val, target: '' })} />}
-                <Select label="目标总时长" value={target || 'auto'} allowDeselect={false} disabled={busy || !validCount}
-                  onChange={val => update({ target: val === 'auto' ? '' : val })}
-                  data={[{ value: 'auto', label: '自动分配' }, ...Array.from({ length: validCount ? n * 2 + 1 : 0 },
-                    (_, i) => ({ value: String(n * 4 + i * 2), label: (n * 4 + i * 2) + ' 秒' }))]} />
+                <NumberInput label="목표 총 길이(초)" min={validCount ? n * 1 : 1} max={validCount ? n * 15 : 15}
+                  step={0.5} decimalScale={1} disabled={busy || !validCount} placeholder="자동 배분"
+                  value={target ? Number(target) : ''}
+                  onChange={val => update({ target: val === '' || val === undefined ? '' : String(val) })} />
+              </div>
+              <div className="form-controls">
+                <Select label="화면 비율" value={aspect} allowDeselect={false} disabled={busy}
+                  data={[{ value: '9:16', label: '9:16 쇼츠 (1080×1920)' }, { value: '16:9', label: '16:9 롱폼 (1920×1080)' }]}
+                  onChange={val => update({ aspect: val })} />
               </div>
               <details className="options">
                 <summary><Icon name="settings" />画面风格与参考图

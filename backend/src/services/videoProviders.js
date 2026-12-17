@@ -35,7 +35,7 @@ const startVideoJobVertex = async ({ prompt, model, firstFrame, lastFrame, durat
   const body = {
     instances: [instance],
     parameters: {
-        aspectRatio: "16:9",
+        aspectRatio: process.env.VERTEX_VIDEO_ASPECT || "9:16",
         durationSeconds: durationSeconds,
         resolution: "1080p",
         personGeneration: "allow_all",
@@ -280,6 +280,8 @@ const pollMiniMaxVideoTask = async (taskId, maxAttempts = 60, delayMs = 10000) =
 
 function settings() {
   const { videoProvider: provider, video: model } = models();
+  if (provider === 'local') return { provider: 'local', model: 'ffmpeg', resolution: '1080p', ratio: '9:16',
+    region: 'local', ready: true, supported: true };
   if (provider === 'grok') return { provider, ...grokVideo.settings() };
   if (provider === 'minimax') {
     const limited = isMiniMaxH3Max(model) || /-(lite|highspeed)$/i.test(model);
@@ -288,7 +290,7 @@ function settings() {
       region: getMiniMaxVideoBaseUrl(), ready: hasKey(process.env.MINIMAX_API_KEY),
       supported: (limited ? ['768P', '480P'] : ['768P', '2K']).includes(resolution) };
   }
-  return { provider, model, resolution: '1080p', ratio: '16:9',
+  return { provider, model, resolution: '1080p', ratio: process.env.VERTEX_VIDEO_ASPECT || '9:16',
     region: [process.env.VERTEX_PROJECT_ID, process.env.VERTEX_LOCATION || 'us-central1'].join('/'),
     ready: Boolean(process.env.VERTEX_PROJECT_ID), supported: provider === 'vertex' };
 }

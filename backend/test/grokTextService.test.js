@@ -105,7 +105,7 @@ test('reports the configured Grok text model when LLM_PROVIDER=grok', () => {
     assert.equal(llmService.getConfiguredTextModel('gemini-fallback'), null);
     assert.equal(llmService.hasConfiguredTextApiKey(), false);
     process.env.LLM_PROVIDER = '';
-    assert.equal(llmService.getConfiguredTextModel('gemini-fallback'), 'gemini-fallback');
+    assert.equal(llmService.getConfiguredTextModel('gemini-fallback'), 'manual');
   } finally {
     restoreEnv('XAI_TEXT_MODEL', previousModel);
     restoreEnv('LLM_PROVIDER', previousProvider);

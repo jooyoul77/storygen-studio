@@ -7,11 +7,13 @@ const video = require('../services/videoService');
 const logs = require('../services/storyboardLogStore');
 const { importImage, resolveAsset } = require('../services/assets');
 const { models } = require('../services/models');
-const { validText } = require('../services/shotSchema');
+const { validText, MIN_DURATION, MAX_DURATION } = require('../services/shotSchema');
+const { ASPECTS, DEFAULT_ASPECT, normalizeAspect } = require('../services/aspect');
 
 exports.config = (_req, res) => {
   const config = models();
-  res.json({ ...config, voice: speech.config(), text: llm.getConfiguredTextModel(config.text), demo: !llm.hasConfiguredTextApiKey() });
+  res.json({ ...config, aspects: ASPECTS, defaultAspect: DEFAULT_ASPECT,
+    voice: speech.config(), text: llm.getConfiguredTextModel(config.text), demo: !llm.hasConfiguredTextApiKey() });
 };
 
 exports.upload = (req, res) => {
@@ -20,14 +22,18 @@ exports.upload = (req, res) => {
 };
 
 exports.generateStoryboard = async (req, res) => {
-  const { sentence, shotCount = 6, style, references = [], planOnly, targetDuration, manual } = req.body || {};
+  const { sentence, shotCount = 6, style, references = [], planOnly, targetDuration, manual, aspect } = req.body || {};
   if (!validText(sentence) || !Number.isInteger(shotCount) || shotCount < 2 || shotCount > 12) {
     return res.status(400).json({ error: '请输入故事并选择 2 至 12 个分镜' });
   }
-  if (targetDuration != null && (!Number.isInteger(targetDuration) || targetDuration % 2 ||
-      targetDuration < shotCount * 4 || targetDuration > shotCount * 8)) {
-    return res.status(400).json({ error: '目标总时长无效' });
+  if (targetDuration != null && (typeof targetDuration !== 'number' || !Number.isFinite(targetDuration) ||
+      Math.abs(targetDuration * 2 - Math.round(targetDuration * 2)) > 1e-9 ||
+      targetDuration < shotCount * MIN_DURATION || targetDuration > shotCount * MAX_DURATION)) {
+    return res.status(400).json({ error: '目标总时长无效（每镜 1~15 秒, 0.5 秒步长）' });
   }
+  let resolvedAspect;
+  try { resolvedAspect = normalizeAspect(aspect); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
   let refs;
   try {
     refs = images.referencesFor(references);
@@ -39,8 +45,22 @@ exports.generateStoryboard = async (req, res) => {
   const id = logs.createLog({ sentence, requestedShots: shotCount, style,
     model: manual ? 'manual' : llm.getConfiguredTextModel(models().text) });
   try {
-    const prompts = manual ? director.manual(sentence, shotCount, refs, targetDuration) :
-      await llm.generatePrompts(sentence, shotCount, style, refs, targetDuration);
+    let prompts;
+    let fallback = null;
+    if (manual) prompts = director.manual(sentence, shotCount, refs, targetDuration);
+    else {
+      try {
+        prompts = await llm.generatePrompts(sentence, shotCount, style, refs, targetDuration);
+      } catch (error) {
+        if (director.beats(sentence, shotCount).length === shotCount) {
+          prompts = director.manual(sentence, shotCount, refs, targetDuration);
+          fallback = 'manual';
+          logs.updateLog(id, { model: 'manual(fallback)' });
+        } else {
+          throw error;
+        }
+      }
+    }
     const storyboard = [];
     for (const [i, shot] of prompts.entries()) {
       const first = storyboard[0];
@@ -54,7 +74,7 @@ exports.generateStoryboard = async (req, res) => {
       try {
         const asset = shot.demo ? resolveAsset(shot) : await images.generateImage({
           prompt: shot.prompt, scale: shot.scale, previousStyleHint: prompts[i - 1]?.mode === 'flow' ? prompts[i - 1].prompt : '',
-          heroSubject: prompts[0].heroSubject, style, references: selected,
+          heroSubject: prompts[0].heroSubject, style, references: selected, aspect: resolvedAspect,
         });
         storyboard.push({ ...shot, ...asset, status: 'ready', references: selected });
       } catch (error) {
@@ -65,7 +85,8 @@ exports.generateStoryboard = async (req, res) => {
     const status = storyboard.every(s => s.status === 'draft') ? 'draft' : generatedShots === shotCount ? 'completed' : generatedShots ? 'partial' : 'error';
     logs.updateLog(id, { status, storyboard, generatedShots, duration: Date.now() - start,
       errorMessage: status !== 'draft' && generatedShots < shotCount ? (shotCount - generatedShots) + ' 张图片生成失败' : null });
-    res.json({ storyboard, generatedShots, status });
+    res.json({ storyboard, generatedShots, status, aspect: resolvedAspect,
+      ...(fallback ? { fallback } : {}), ...(prompts.meta ? { llmMeta: prompts.meta } : {}) });
   } catch (error) {
     logs.updateLog(id, { status: 'error', errorMessage: error.message, duration: Date.now() - start });
     res.status(502).json({ error: error.message });
@@ -73,26 +94,29 @@ exports.generateStoryboard = async (req, res) => {
 };
 
 exports.regenerateShotImage = async (req, res) => {
-  const { shot, style, referenceImageBase64, heroSubject, previousStyleHint } = req.body || {};
+  const { shot, style, referenceImageBase64, heroSubject, previousStyleHint, aspect } = req.body || {};
   if (!validText(shot?.prompt) || shot.locked) return res.status(400).json({ error: '请解锁分镜并填写画面提示词' });
   try {
+    normalizeAspect(aspect);
     const references = shot.references || (referenceImageBase64
       ? [importImage('data:image/png;base64,' + referenceImageBase64)] : []);
-    res.json(await images.generateImage({ prompt: shot.prompt, scale: shot.scale, style, references, previousStyleHint, heroSubject }));
+    res.json(await images.generateImage({ prompt: shot.prompt, scale: shot.scale, style, references, previousStyleHint, heroSubject, aspect }));
   } catch (error) {
     res.status(502).json({ error: error.message });
   }
 };
 
 exports.preview = (req, res) => {
-  try { res.json({ clips: video.preview(req.body?.storyboard) }); }
+  try { res.json({ clips: video.preview(req.body?.storyboard, { aspect: req.body?.aspect }) }); }
   catch (error) { res.status(400).json({ error: error.message }); }
 };
 
 exports.generateVideoFromStoryboard = async (req, res) => {
-  const { storyboard, index, expectedKeys } = req.body || {};
-  try { res.json(await video.render(storyboard, { index, expectedKeys })); }
-  catch (error) {
+  const { storyboard, index, expectedKeys, aspect } = req.body || {};
+  try {
+    normalizeAspect(aspect);
+    res.json(await video.render(storyboard, { index, expectedKeys, aspect }));
+  } catch (error) {
     res.status(error instanceof video.InvalidPlan ? 400 : 502).json({ error: error.message });
   }
 };

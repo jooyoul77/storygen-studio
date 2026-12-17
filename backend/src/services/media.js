@@ -4,11 +4,13 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { randomUUID } = require('node:crypto');
 const { hash, assetDir, videoDir, publicUrl } = require('./assets');
+const { normalizeAspect, dimensionsFor } = require('./aspect');
 
 const run = promisify(execFile);
 const bundled = require('ffmpeg-static');
 const ffmpeg = process.env.FFMPEG_PATH || (bundled && require('node:fs').existsSync(bundled) ? bundled : 'ffmpeg');
 const options = { cwd: videoDir, timeout: 600000, maxBuffer: 1024 * 1024 };
+const FPS = 30;
 
 async function encode(args) {
   await run(ffmpeg, ['-nostdin', '-y', '-loglevel', 'error', ...args], options);
@@ -29,11 +31,35 @@ async function probe(file) {
   return { video, audio, duration, width: +dimensions[1], height: +dimensions[2] };
 }
 
-async function hold(assetId, seconds, output) {
-  await encode(['-loop', '1', '-framerate', '24', '-i', path.join(assetDir, assetId),
+function kenburnsFilter(preset, width, height, seconds, fps) {
+  const frames = Math.max(1, Math.round(seconds * fps));
+  const denom = Math.max(1, frames - 1);
+  const centerX = 'iw/2-(iw/zoom/2)';
+  const centerY = 'ih/2-(ih/zoom/2)';
+  const map = {
+    push_in: `zoompan=z='min(1+0.15*on/${denom},1.15)':x='${centerX}':y='${centerY}':d=1:s=${width}x${height}:fps=${fps}`,
+    pull_out: `zoompan=z='max(1.15-0.15*on/${denom},1)':x='${centerX}':y='${centerY}':d=1:s=${width}x${height}:fps=${fps}`,
+    pan_lr: `zoompan=z='1.1':x='(iw-iw/zoom)*on/${denom}':y='${centerY}':d=1:s=${width}x${height}:fps=${fps}`,
+    shake: `zoompan=z='1.06':x='${centerX}+6*sin(on*1.7)':y='${centerY}+6*cos(on*2.1)':d=1:s=${width}x${height}:fps=${fps}`,
+  };
+  return map[preset] || map.push_in;
+}
+
+async function hold(assetId, seconds, output, opts = {}) {
+  const aspect = normalizeAspect(opts.aspect);
+  const { width, height } = dimensionsFor(aspect);
+  const fps = Number.isInteger(opts.fps) && opts.fps >= 1 && opts.fps <= 120 ? opts.fps : FPS;
+  const motion = opts.motion;
+  const kenburns = motion && typeof motion === 'object' && motion.kind === 'kenburns';
+  const cover = `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1`;
+  const vf = kenburns
+    ? `${cover},${kenburnsFilter(motion.preset, width, height, Number(seconds), fps)},setsar=1`
+    : `${cover},fps=${fps}`;
+  await encode(['-loop', '1', '-framerate', String(fps), '-i', path.join(assetDir, assetId),
     '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(seconds),
-    '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', output]);
+    '-vf', vf,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', String(fps),
+    '-c:a', 'aac', output]);
 }
 
 function clipName(url) {
@@ -65,14 +91,15 @@ async function stitchVideos(urls) {
         await encode(['-i', source,
           ...(streams[i].audio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']),
           '-map', '0:v:0', '-map', streams[i].audio ? '0:a:0' : '1:a:0',
-          '-vf', 'scale=' + size + ':force_original_aspect_ratio=decrease,pad=' + size + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24',
+          '-vf', 'scale=' + size + ':force_original_aspect_ratio=decrease,pad=' + size + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30',
           '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
           '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-af', 'apad', '-t', String(streams[i].duration), dest]);
         sources[i] = dest;
       }
     }
     const list = path.join(work, 'list.txt');
-    await fs.writeFile(list, sources.map(file => "file '" + file.replaceAll("'", "'\\''") + "'").join('\n'));
+    const posix = file => file.replaceAll('\\', '/').replaceAll("'", "'\\''");
+    await fs.writeFile(list, sources.map(file => "file '" + posix(file) + "'").join('\n'));
     await encode(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', temp]);
     await fs.rename(temp, finalPath);
     return publicUrl('videos', output);
@@ -85,8 +112,11 @@ async function renderClip(plan, getBytes) {
   const output = 'clip_' + randomUUID() + '.mp4';
   const file = path.join(videoDir, output);
   try {
-    if (plan.mode === 'hold') await hold(plan.first.assetId, plan.duration, file);
-    else {
+    if (plan.mode === 'hold' || plan.provider === 'local') {
+      await hold(plan.first.assetId, plan.duration, file, {
+        aspect: plan.aspect, motion: plan.motion, fps: plan.fps,
+      });
+    } else {
       await fs.writeFile(file, await getBytes());
       await probe(file);
     }
@@ -173,4 +203,4 @@ const mix = async (url, tracks, sourceGain) => {
   }
 };
 
-module.exports = { ffmpeg, encode, renderClip, stitchVideos, reviewParts, storeAudio, mix };
+module.exports = { ffmpeg, encode, hold, kenburnsFilter, probe, renderClip, stitchVideos, reviewParts, storeAudio, mix };

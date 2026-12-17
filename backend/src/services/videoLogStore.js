@@ -1,9 +1,4 @@
-const path = require('path');
-const Database = require('better-sqlite3');
-const { dataDir } = require('./assets');
-const dbPath = path.join(dataDir, 'gallery.db');
-
-const db = new Database(dbPath);
+const { db } = require('./db');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS video_logs (

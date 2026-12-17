@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Button, Group } from '@mantine/core';
+import { Alert, Button, Group, NumberInput } from '@mantine/core';
 import { Icon, Tool, clock, durationOf, pad, speakerName } from './Controls';
 import { labels, scaleLabels, ready, PlanSummary } from './Studio';
 import VoiceDesk from './VoiceDesk';
@@ -31,9 +31,8 @@ function Inspector({ shot, clip, index, last, busy, config, actions }) {
           (key !== 'reference' || config?.videoProvider === 'minimax' || shot.mode === key))
           .map(([key, value]) => <option key={key} value={key}>{value}</option>)}
       </select></label>
-      <label>时长<select disabled={disabled} value={shot.duration} onChange={e => patch({ duration: Number(e.target.value) })}>
-        {[4, 6, 8].map(n => <option value={n} key={n}>{n} 秒</option>)}
-      </select></label>
+      <NumberInput size="xs" label="길이(초)" value={shot.duration} min={1} max={15} step={0.5} decimalScale={1}
+        disabled={disabled} onChange={n => patch({ duration: typeof n === 'number' ? n : (Number(n) || 6) })} />
     </div>
     {shot.cutReason && <p className="metadata">{shot.cutReason}</p>}
     {clip && clip.duration !== shot.duration && <p className="metadata">模型将按 {clip.duration} 秒生成</p>}
@@ -81,7 +80,7 @@ function ShotGrid({ board, clips, onSelect, edit, disabled }) {
 }
 
 export default function Workspace({ board, config, clips, actions, videos, busy, voice, timeline, processing, startAt, paused,
-  planError, renderIndex, videoLoading }) {
+  planError, renderIndex, videoLoading, aspect = '9:16', progressJob = null }) {
   const [section, setSection] = useState('shots');
   const [grid, setGrid] = useState(false);
   const [picks, setPicks] = useState(board[0].dub?.mapping || {});
@@ -93,7 +92,7 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
   const viewShot = i => { setSection('shots'); setGrid(false); setIndex(i); };
   const shot = board[index];
   const total = durationOf(timeline);
-  const tabs = [['shots', 'film', '分镜', board.length], ['voice', 'voice', '配音'], ['versions', 'layers', '成片', videos.length]];
+  const tabs = [['shots', 'film', '스토리보드', board.length], ['voice', 'voice', '대사'], ['versions', 'layers', '결과물', videos.length]];
 
   return <main className="workspace">
     <div className="workspace-head row">
@@ -110,9 +109,27 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
         </Button>
       </div>
     </div>
-    {videoLoading && <div className="progress-note" role="status">
-      {renderIndex !== undefined ? '正在处理镜头 ' + pad(renderIndex + 1) : generated === clips.length ? '正在合成视频…' :
-        '已完成 ' + generated + ' / ' + clips.length + ' 段'}<progress value={generated} max={clips.length || 1} />
+    {progressJob && <div className="progress-panel" role="status" aria-live="polite">
+      <div className="progress-head">
+        <strong>{progressJob.title || '작업 진행'}</strong>
+        <span>{progressJob.percent ?? 0}%</span>
+      </div>
+      <progress value={progressJob.percent ?? 0} max={100} />
+      <div className="metadata">
+        {progressJob.stages?.find(st => st.id === progressJob.stage)?.label || progressJob.stage || ''}
+        {progressJob.message ? ' · ' + progressJob.message : ''}
+        {progressJob.status === 'error' ? ' · 오류' : progressJob.status === 'done' ? ' · 완료' : ''}
+      </div>
+      {progressJob.shots?.length > 0 && <div className="progress-shots">
+        {progressJob.shots.map(shot => <span key={shot.index} data-status={shot.status}>
+          {shot.label} {shot.status === 'completed' ? '완료' : shot.status === 'rendering' ? '진행 중' : shot.status === 'error' ? '오류' : '대기'} {shot.percent}%
+        </span>)}
+      </div>}
+      {progressJob.error && <p className="issue">{progressJob.error}</p>}
+    </div>}
+    {videoLoading && !progressJob && <div className="progress-note" role="status">
+      {renderIndex !== undefined ? '컷 ' + pad(renderIndex + 1) + ' 처리 중' : generated === clips.length ? '영상 합성 중…' :
+        '완료 ' + generated + ' / ' + clips.length + ' 컷'}<progress value={generated} max={clips.length || 1} />
     </div>}
     {planError && <Alert color="red">{planError}</Alert>}
     {missing > 0 && <div className="missing-note row">
@@ -132,7 +149,7 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
       {grid ? <ShotGrid board={board} clips={clips} onSelect={viewShot} edit={actions.edit} disabled={busy} /> :
         <div className="edit-layout">
           <Player board={board} clips={clips} voice={voice} index={index} select={setIndex} disabled={busy || paused}
-            processing={processing} onGrid={() => setGrid(true)} onZoom={actions.zoom} edit={() => actions.edit(index)} />
+            processing={processing} onGrid={() => setGrid(true)} onZoom={actions.zoom} edit={() => actions.edit(index)} aspect={aspect} />
           <Inspector shot={shot} clip={clips[index]} index={index} last={index === board.length - 1}
             busy={busy} config={config} actions={actions} />
         </div>}

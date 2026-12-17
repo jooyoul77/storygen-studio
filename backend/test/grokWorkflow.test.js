@@ -36,12 +36,12 @@ const board = [
 test('Grok is opt-in per stage and configuration does not expose credentials', () => {
   process.env.XAI_API_KEY = 'fixture-only';
   assert.equal(llm.hasConfiguredTextApiKey(), false);
-  assert.equal(models().imageProvider, 'gemini');
-  assert.equal(models().videoProvider, 'vertex');
+  assert.equal(models().imageProvider, 'comfyui');
+  assert.equal(models().videoProvider, 'local');
   process.env.IMAGE_PROVIDER = 'grok';
   assert.equal(models().imageAvailable, true);
   assert.equal(llm.hasConfiguredTextApiKey(), false);
-  assert.equal(models().videoProvider, 'vertex');
+  assert.equal(models().videoProvider, 'local');
   delete process.env.XAI_API_KEY;
   process.env.GEMINI_API_KEY = 'other-provider';
   process.env.LLM_PROVIDER = process.env.VIDEO_PROVIDER = 'grok';

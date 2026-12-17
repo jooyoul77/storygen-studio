@@ -1,11 +1,13 @@
 const { hash, resolveAsset, publicUrl } = require('./assets');
+const { normalizeAspect } = require('./aspect');
 const llm = require('./llmService');
 const { models } = require('./models');
-const { durations, modes, validText } = require('./shotSchema');
+const { isValidDuration, modes, validText } = require('./shotSchema');
 const providers = require('./videoProviders');
 const clips = require('./clipStore');
 const logs = require('./videoLogStore');
 const media = require('./media');
+const progress = require('./progress');
 
 class InvalidPlan extends Error {}
 const inFlight = new Map();
@@ -23,9 +25,11 @@ async function limited(fn) {
   }
 }
 
-function prepare(storyboard) {
+function prepare(storyboard, options = {}) {
   if (!Array.isArray(storyboard) || storyboard.length < 2 || storyboard.length > 12)
     throw new InvalidPlan('需要 2 到 12 个分镜');
+  const aspect = normalizeAspect(options.aspect);
+  const fps = Number.isInteger(options.fps) && options.fps >= 1 && options.fps <= 120 ? options.fps : 30;
   const config = providers.settings();
   const frames = storyboard.map((shot, i) => {
     if (shot && (!shot.status || shot.status === 'ready') && !String(shot.imageUrl).includes('placehold.co')) {
@@ -36,7 +40,7 @@ function prepare(storyboard) {
   return storyboard.map((shot, index) => {
     const next = storyboard[index + 1];
     const mode = shot.mode ?? (next ? 'flow' : 'cut');
-    const local = mode === 'hold';
+    const local = config.provider === 'local' || mode === 'hold';
     const reference = mode === 'reference' && config.provider === 'minimax';
     if ((!modes.includes(mode) && !reference) || (mode === 'flow' && !next))
       throw new InvalidPlan('第 ' + (index + 1) + ' 镜的剪辑方式无效');
@@ -57,33 +61,36 @@ function prepare(storyboard) {
       } catch { throw new InvalidPlan('请重新选择参考图'); }
     }
     let duration = Number(shot.duration ?? 6);
-    if (!durations.includes(duration)) {
-      if (!shot.mode && typeof shot.duration === 'string') duration = 6;
-      else throw new InvalidPlan('时长应为 4、6 或 8 秒');
+    if (!isValidDuration(duration)) {
+      if (!shot.mode && typeof shot.duration === 'string') duration = Number(duration);
+      if (!isValidDuration(duration)) throw new InvalidPlan('时长应为 1~15 秒（0.5 秒步长）');
     }
     if (!local && config.provider === 'minimax') duration = providers.normalizeMiniMaxVideoDuration(duration, config.model);
-    const analyze = last && !validText(shot.motion);
+    const analyze = !local && last && !validText(shot.motion);
     const prompt = local || analyze ? '' : (shot.motion || shot.prompt || shot.description);
     if (!local && !analyze && !validText(prompt)) throw new InvalidPlan('请填写运镜描述');
-    const source = local ? { provider: 'local', model: 'ffmpeg', resolution: '1080p' } : config;
+    const source = local ? { provider: 'local', model: 'ffmpeg', resolution: '1080p', ratio: aspect } : config;
     const { provider, model, resolution, region, ratio } = source;
-    const identity = { provider, model, resolution, region, ratio, generateAudio: source.generateAudio };
+    const identity = { provider, model, resolution, region, ratio, aspect, generateAudio: source.generateAudio };
+    const motion = local && shot.motion && typeof shot.motion === 'object' ? shot.motion : null;
     const key = hash(JSON.stringify([1, identity, duration, mode, first.assetId, last?.assetId,
       references.map(ref => ref.assetId), prompt, shot.take || 0,
-      analyze ? [shot.shotStory, next.shotStory, llm.getConfiguredTextModel(models().transition)] : null]));
+      analyze ? [shot.shotStory, next.shotStory, llm.getConfiguredTextModel(models().transition)] : null,
+      local ? motion : null]));
     return { ...source, index, key, mode, duration, prompt, first, last, references,
-      analysis: analyze ? [shot, next] : null };
+      aspect, fps, motion, analysis: analyze ? [shot, next] : null };
   });
 }
 
 function describe(plan) {
   const { index, key, mode, duration, provider, model, resolution } = plan;
   const cached = clips.get(key);
+  const local = plan.provider === 'local' || mode === 'hold';
   const status = cached?.file ? 'completed' : inFlight.has(key) ? 'generating'
-    : cached?.taskId ? 'pending' : mode === 'hold' ? 'local' : 'new';
+    : cached?.taskId ? 'pending' : local ? 'local' : 'new';
   const videoPath = cached?.file ? publicUrl('videos', cached.file) : undefined;
   return { index, key, mode, duration, provider, model, resolution, status, videoPath,
-    available: Boolean(videoPath || mode === 'hold' || plan.ready) };
+    available: Boolean(videoPath || local || plan.ready) };
 }
 
 async function makeClip(plan) {
@@ -94,8 +101,9 @@ async function makeClip(plan) {
     const result = await llm.analyzeShotTransition(...plan.analysis);
     plan.prompt = result.transition_prompt;
   }
+  const local = plan.provider === 'local' || plan.mode === 'hold';
   let taskId = existing?.taskId || null;
-  if (plan.mode !== 'hold' && !taskId) {
+  if (!local && !taskId) {
     taskId = await providers.submit(plan);
     clips.save(plan, taskId);
   }
@@ -116,8 +124,8 @@ function ensureClip(plan) {
   return inFlight.get(plan.key);
 }
 
-async function render(storyboard, { index, expectedKeys } = {}) {
-  const plans = prepare(storyboard);
+async function render(storyboard, { index, expectedKeys, aspect, fps } = {}) {
+  const plans = prepare(storyboard, { aspect, fps });
   if (index !== undefined && (!Number.isInteger(index) || !plans[index])) throw new InvalidPlan('片段序号无效');
   const selected = index === undefined ? plans : [plans[index]];
   if (expectedKeys && selected.some(p => p.key !== expectedKeys[p.index]))
@@ -125,6 +133,17 @@ async function render(storyboard, { index, expectedKeys } = {}) {
   if (selected.some(p => !describe(p).available)) throw new InvalidPlan('请先配置视频模型，或者选择本地定格');
   const start = Date.now();
   const id = logs.createLog(storyboard);
+  const job = progress.startJob({
+    kind: 'video', title: '영상 렌더',
+    stages: [
+      { id: 'plan', label: '계획', weight: 10 },
+      { id: 'clips', label: '컷 렌더', weight: 80 },
+      { id: 'stitch', label: '합치기', weight: 10 },
+    ],
+    shots: plans.map(plan => ({ index: plan.index, label: '컷 ' + (plan.index + 1), status: 'pending', percent: 0 })),
+  });
+  progress.updateStage(job.id, 'plan', { status: 'done', percent: 100 });
+  progress.updateStage(job.id, 'clips', { status: 'running', percent: 0 });
   const results = [];
   const save = (status, extra = {}) => logs.updateLog(id, {
     status, clipResults: results.slice().sort((a, b) => a.index - b.index),
@@ -135,23 +154,40 @@ async function render(storyboard, { index, expectedKeys } = {}) {
     prompt: p.prompt, duration: p.duration, isClosing: p.index === plans.length - 1,
   })) });
   try {
+    let done = 0;
+    for (const plan of selected) progress.updateShot(job.id, plan.index, { status: 'rendering', percent: 10 });
     const outcomes = await Promise.allSettled(selected.map(async plan => {
       await ensureClip(plan);
       results.push({ ...describe(plan), prompt: clips.get(plan.key).prompt });
+      done++;
+      progress.updateShot(job.id, plan.index, { status: 'completed', percent: 100 });
+      progress.updateStage(job.id, 'clips', { percent: Math.round(done / selected.length * 100) });
       save('generating');
     }));
     const failures = outcomes.flatMap((item, n) => item.status === 'rejected'
       ? ['第 ' + (selected[n].index + 1) + ' 段：' + item.reason.message] : []);
-    if (failures.length) throw new Error(failures.join('；'));
+    if (failures.length) {
+      for (const [n, item] of outcomes.entries()) {
+        if (item.status === 'rejected') progress.updateShot(job.id, selected[n].index, { status: 'error', percent: 100 });
+      }
+      throw new Error(failures.join('；'));
+    }
+    progress.updateStage(job.id, 'clips', { status: 'done', percent: 100 });
     let videoUrl;
     if (index === undefined) {
+      progress.updateStage(job.id, 'stitch', { status: 'running', percent: 10 });
       save('stitching');
       videoUrl = await media.stitchVideos(plans.map(plan => describe(plan).videoPath));
+      progress.updateStage(job.id, 'stitch', { status: 'done', percent: 100 });
+    } else {
+      progress.updateStage(job.id, 'stitch', { status: 'done', percent: 100 });
     }
     save('completed', { finalVideoUrl: videoUrl || null });
-    return { videoUrl, clips: plans.map(describe) };
+    progress.finishJob(job.id, { status: 'done' });
+    return { videoUrl, clips: plans.map(describe), progressJobId: job.id };
   } catch (error) {
     save('error', { errorMessage: error.message });
+    progress.finishJob(job.id, { status: 'error', error: error.message });
     throw error;
   }
 }
@@ -185,7 +221,8 @@ const review = async (storyboard, index, key) => {
 };
 
 module.exports = {
-  InvalidPlan, render, review, preview: storyboard => prepare(storyboard).map(describe),
+  InvalidPlan, render, review, preview: (storyboard, options) => prepare(storyboard, options).map(describe),
+  prepare,
   stitchVideos: media.stitchVideos,
   generateFullVideoFromShots: async storyboard => (await render(storyboard)).videoUrl,
   queryMiniMaxVideoTask: providers.queryMiniMaxVideoTask,

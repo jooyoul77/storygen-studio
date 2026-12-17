@@ -1,4 +1,4 @@
-const { validText, durations, modes } = require('./shotSchema');
+const { validText, modes, isValidDuration, MIN_DURATION, MAX_DURATION } = require('./shotSchema');
 
 // S1–S4 are production slots, independent of asset filenames and model-generated names.
 const scales = ['wide', 'medium', 'close', 'detail'];
@@ -53,7 +53,8 @@ function directSchema(count, refs, anchored = false) {
     scale: { type: 'string', enum: scales },
     ...(anchored ? { camera: { type: 'string', enum: Object.keys(cameras) } } :
       { description: { type: 'string' }, prompt: { type: 'string' }, motion: { type: 'string' } }),
-    duration: { type: 'integer', enum: durations }, mode: { type: 'string', enum: modes },
+    duration: { type: 'number', minimum: MIN_DURATION, maximum: MAX_DURATION, multipleOf: 0.5 },
+    mode: { type: 'string', enum: modes },
     speaker: { type: 'string', enum: ['narrator', ...characters, 'silent'] },
     line: { type: 'string' },
   };
@@ -73,7 +74,7 @@ function instructions(sentence, count, style, refs, events = []) {
     'scene 只写当前画面所在地点与时段，例如“书房·夜”，同场必须逐字复用，地点或时段变化必须改名。不得用编号或动作代替场景；scale 是 wide/medium/close/detail。',
     events.length ? 'camera 从 still 固定、push 推近、pull 拉远、pan 横摇、focus 转焦中选择。' :
     'description 为具体中文动作。prompt 是独立的英文静帧构图描述，写明主体、左右位置和道具去向。motion 是该镜英文运镜、动作和环境音，禁止多余语音。',
-    'duration 为 4/6/8 秒。mode 从当前镜头往下一镜看：同场连续动作 flow，反打、跳时、换场 cut，刻意静止 hold。最后一镜用 cut 或 hold。',
+    'duration 为 1~15 秒（0.5 秒步长）的数值，总时长接近目标时长。mode 从当前镜头往下一镜看：同场连续动作 flow，反打、跳时、换场 cut，刻意静止 hold。最后一镜用 cut 或 hold。',
     '只选确实在画面中的素材槽位 slots。指定独处时不能引入其他人。不要把角色的外形、配饰和台词互换。',
     'speaker 选 narrator 旁白、出镜角色槽位或 silent。line 是该人真实会说的一句中文，每秒最多 3 个字，不要人名前缀、括号或镜头说明。silent 留空。',
     '台词要有角色视角。示例：动作“阿禾打开窗，发现天亮了。”可写“天亮了，我们走吧！”；禁止复制动作句。没有台词时选 silent。切勿用场次编号代替素材编号。',
@@ -86,7 +87,7 @@ function adaptDraft(output, count, refs, events = []) {
   const shots = output?.shots;
   if (!Array.isArray(shots) || shots.length !== count) throw new Error('应有 ' + count + ' 个镜头');
   return shots.map((shot, i) => {
-    if (!validText(shot?.scene) || !scales.includes(shot.scale) || !durations.includes(shot.duration)) throw new Error('请补充场次与景别');
+    if (!validText(shot?.scene) || !scales.includes(shot.scale) || !isValidDuration(shot.duration)) throw new Error('请补充场次、景别与 1~15 秒(0.5초 단위)时长');
     let ids = shot.slots ?? [];
     if (!Array.isArray(ids) || ids.some(id => !refs.some((_, n) => slot(n) === id))) {
       throw new Error('存在未定义的素材编号');
@@ -141,16 +142,23 @@ function adaptDraft(output, count, refs, events = []) {
   });
 }
 
-// Distribute a requested running time in two-second steps, preferring the most under-budget shot.
+// Distribute a requested running time in 0.5-second steps, preferring the most under-budget shot.
 function pace(shots, target) {
-  if (target === undefined || target === null) return shots.map(s => s.duration);
-  if (!Number.isInteger(target) || target % 2 || target < shots.length * 4 || target > shots.length * 8)
-    throw new Error('目标时长应为每镜 4–8 秒范围内的偶数');
-  const result = shots.map(() => 4);
-  for (let left = target - shots.length * 4; left > 0; left -= 2) {
-    const priority = shots.map((shot, i) => result[i] === 8 ? -Infinity :
-      Math.max(shot.duration, (shot.line || '').length / 3) - result[i]);
-    result[priority.indexOf(Math.max(...priority))] += 2;
+  if (target === undefined || target === null) return shots.map(s => Number(s.duration) || 6);
+  const n = shots.length;
+  if (typeof target !== 'number' || !Number.isFinite(target)
+      || Math.abs(target * 2 - Math.round(target * 2)) > 1e-9
+      || target < n * MIN_DURATION || target > n * MAX_DURATION)
+    throw new Error('目标时长应为每镜 1–15 秒范围内、0.5 秒步长的总秒数');
+  const result = shots.map(() => MIN_DURATION);
+  let left = target - n * MIN_DURATION;
+  while (left > 1e-9) {
+    const step = Math.min(0.5, left);
+    const priority = shots.map((shot, i) => result[i] + step > MAX_DURATION ? -Infinity :
+      Math.max(Number(shot.duration) || 6, (shot.line || '').length / 3) - result[i]);
+    const at = priority.indexOf(Math.max(...priority));
+    result[at] = Math.round((result[at] + step) * 2) / 2;
+    left = Math.round((left - step) * 2) / 2;
   }
   return result;
 }

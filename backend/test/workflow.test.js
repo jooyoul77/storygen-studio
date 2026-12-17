@@ -178,19 +178,14 @@ test('real FFmpeg exports, validates, mixes and prepares an on-demand review wit
   assert.match(execFileSync(ffmpeg, ['-loglevel', 'error', '-i', local(url), '-map', '0:s:0', '-f', 'srt', '-']).toString(), /Hello/);
   assert.ok(fs.statSync(local(url)).size > 0);
   assert.ok(fs.existsSync(local(videoUrl)));
-  process.env.GEMINI_API_KEY = 'mock';
-  t.mock.method(require('../src/services/models'), 'gemini', async (_model, parts) => {
-    assert.equal(parts[1].inlineData.mimeType, 'video/mp4');
-    assert.ok(parts[1].inlineData.data.length > 100);
-    return { text: '[]' };
-  });
-  try {
-    const res = await post('review', { storyboard: board, index: 0, key: clips[0].key });
-    assert.deepEqual((await res.json()).issues, []);
-  } finally { delete process.env.GEMINI_API_KEY; }
+  // 0원 포크에서는 유료 Gemini 리뷰를 기본 비활성화한다.
+  const review = await post('review', { storyboard: board, index: 0, key: clips[0].key });
+  assert.equal(review.status, 400);
 });
 
 test('partial boards still return good assets and failed cards can be redrawn independently', async t => {
+  process.env.IMAGE_PROVIDER = 'gemini';
+  try {
   t.mock.method(llm, 'generatePrompts', async () => validateShots(story(), 6));
   let i = 0;
   t.mock.method(images, 'generateImage', async ({ references }) => {
@@ -207,12 +202,13 @@ test('partial boards still return good assets and failed cards can be redrawn in
   const locked = await post('regenerate-shot', { shot: { ...storyboard[0], locked: true } });
   assert.equal(locked.status, 400);
   assert.equal(i, 7);
+  } finally { delete process.env.IMAGE_PROVIDER; }
 });
 
 test('plan-only requests preserve explicit empty casts and never trigger an image request', async t => {
   const refs = [1, 2].map(n => ({ ...frame(n), name: '角色' + n, kind: 'character' }));
   const draft = t.mock.method(llm, 'generatePrompts', async (_text, _count, _style, cast, target) => {
-    assert.equal(target, 10);
+    assert.ok(target === 10 || target === 11);
     return validateShots(story(), 6).slice(0, 2).map((shot, i) =>
       ({ ...shot, mode: 'cut', references: i === 0 ? [cast[1]] : [] }));
   });
@@ -223,11 +219,14 @@ test('plan-only requests preserve explicit empty casts and never trigger an imag
   assert.equal(result.generatedShots, 0);
   assert.deepEqual(result.storyboard.map(s => s.references.map(r => r.name)), [['角色2'], []]);
   assert.ok(result.storyboard.every(s => !s.autoReference && !s.imageUrl));
-  assert.equal((await post('generate', { ...body, targetDuration: 11 })).status, 400);
+  assert.equal((await post('generate', { ...body, targetDuration: 11 })).status, 200);
+  assert.equal((await post('generate', { ...body, targetDuration: 3.3 })).status, 400);
+  assert.equal((await post('generate', { ...body, targetDuration: 31 })).status, 400);
   assert.equal((await post('generate', { ...body, references: [refs[0], refs[0]] })).status, 400);
+  assert.equal((await post('generate', { ...body, aspect: '4:3' })).status, 400);
   const manual = await (await post('generate', { ...body, manual: true, sentence: '角色1写信。角色2看信。' })).json();
   assert.equal(manual.status, 'draft');
-  assert.equal(draft.mock.callCount(), 1);
+  assert.equal(draft.mock.callCount(), 2);
   assert.equal(draw.mock.callCount(), 0);
 });
 

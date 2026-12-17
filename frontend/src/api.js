@@ -1,5 +1,5 @@
 // StoryGenApp/frontend/src/api.js
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3005/api';
+const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:3005/api';
 
 const storyboardRequest = async (route, data) => {
   const response = await fetch(API_BASE_URL + '/storyboard/' + route, data === undefined ? {} : {
@@ -11,12 +11,34 @@ const storyboardRequest = async (route, data) => {
 };
 
 export const loadConfig = () => storyboardRequest('config');
-export const generateStoryboardApi = async (sentence, shotCount, style, references, planOnly, targetDuration, manual) =>
-  (await storyboardRequest('generate', { sentence, shotCount, style, references, planOnly, targetDuration, manual })).storyboard;
-export const previewApi = async storyboard => (await storyboardRequest('preview', { storyboard })).clips;
-export const generateVideoApi = (storyboard, index, expectedKeys) =>
-  storyboardRequest('generate-video', { storyboard, index, expectedKeys });
+export const generateStoryboardApi = async (sentence, shotCount, style, references, planOnly, targetDuration, manual, aspect) =>
+  (await storyboardRequest('generate', { sentence, shotCount, style, references, planOnly, targetDuration, manual, aspect })).storyboard;
+export const previewApi = async (storyboard, aspect) => (await storyboardRequest('preview', { storyboard, aspect })).clips;
+export const generateVideoApi = (storyboard, index, expectedKeys, aspect) =>
+  storyboardRequest('generate-video', { storyboard, index, expectedKeys, aspect });
 export const regenerateShotImageApi = data => storyboardRequest('regenerate-shot', data);
+export const getProgressApi = async id => {
+  const response = await fetch(`${API_BASE_URL}/progress/${encodeURIComponent(id)}`);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || '진행률을 불러오지 못했습니다 (' + response.status + ')');
+  return data.job || data;
+};
+export const activeProgressApi = async () => {
+  const response = await fetch(`${API_BASE_URL}/progress?active=1`);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || '진행률을 불러오지 못했습니다');
+  return data.jobs || [];
+};
+export const importBridgeApi = (bridge, assets) => bridgeRequest('import', { bridge, assets });
+export const exportBridgeApi = project => bridgeRequest('export', { project });
+const bridgeRequest = async (route, data) => {
+  const response = await fetch(API_BASE_URL + '/bridge/' + route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || '브리지 요청 실패 (' + response.status + ')');
+  return result;
+};
 export const reviewApi = (storyboard, index, key) => storyboardRequest('review', { storyboard, index, key });
 export const importImage = image => storyboardRequest('asset', { image });
 export const assetUrl = id => new URL('/assets/' + id, new URL(API_BASE_URL, window.location.href)).href;

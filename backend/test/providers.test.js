@@ -38,6 +38,7 @@ after(() => {
 });
 
 test('Vertex create and poll use the same configured endpoint and operation name', async t => {
+  process.env.VIDEO_PROVIDER = 'vertex';
   process.env.VERTEX_PROJECT_ID = 'test';
   process.env.VERTEX_VEO_MODEL = 'veo-3.1-fast-generate-001';
   process.env.VERTEX_VEO_MODEL_ID = 'old';
@@ -61,6 +62,7 @@ test('Vertex create and poll use the same configured endpoint and operation name
 });
 
 test('Gemini structured draft repairs a short response once and excludes invented asset URLs', async () => {
+  process.env.LLM_PROVIDER = 'gemini';
   process.env.GEMINI_API_KEY = 'mock';
   let attempts = 0;
   generate = async (model, parts, config) => {
@@ -80,9 +82,10 @@ test('Gemini structured draft repairs a short response once and excludes invente
 test('Gemini uses real MIME for multiple references and skips thinking parts', async () => {
   process.env.GEMINI_API_KEY = 'mock';
   process.env.IMAGE_PROVIDER = 'gemini';
+  let expectedAspect = '9:16';
   generate = async (model, parts, config) => {
     assert.equal(model, 'gemini-3-pro-image');
-    assert.equal(config.imageConfig.aspectRatio, '16:9');
+    assert.equal(config.imageConfig.aspectRatio, expectedAspect);
     assert.equal(parts.length, 3);
     assert.equal(parts[1].inlineData.mimeType, 'image/jpeg');
     return { candidates: [{ content: { parts: [
@@ -90,6 +93,8 @@ test('Gemini uses real MIME for multiple references and skips thinking parts', a
     ] } }] };
   };
   assert.deepEqual(await images.generateImage({ prompt: 'test', references: [frame, last] }), first);
+  expectedAspect = '16:9';
+  assert.deepEqual(await images.generateImage({ prompt: 'test', references: [frame, last], aspect: '16:9' }), first);
 });
 
 test('MiniMax character, multi-image edit, and H3 video references use separate request shapes', async () => {

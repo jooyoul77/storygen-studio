@@ -34,20 +34,34 @@ test('one event per sentence anchors story order, sole appearances, direction an
   assert.match(story[1].cutReason, /人物/);
 });
 
-test('scene or scale jumps cannot interpolate, and a requested edit must fit 4/6/8 second slots', () => {
+test('scene or scale jumps cannot interpolate, and variable durations pace in 0.5s steps within 1-15s', () => {
   const board = [shot, { ...shot, scale: 'wide' }, { ...shot, scale: 'detail' }, { ...shot, scene: '2' }];
   const planned = plan(board);
   assert.match(planned[1].cutReason, /景别/);
   assert.match(planned[2].cutReason, /场次/);
   for (let n = 2; n <= 12; n++) {
     const shots = Array(n).fill(shot);
-    for (let t = n * 4; t <= n * 8; t += 2) {
+    for (let t = n * 1; t <= n * 15; t += 0.5) {
       const values = pace(shots, t);
-      assert.equal(values.reduce((a, b) => a + b), t);
-      assert.ok(values.every(v => [4, 6, 8].includes(v)));
+      assert.equal(Math.round(values.reduce((a, b) => a + b, 0) * 2) / 2, t);
+      assert.ok(values.every(v => v >= 1 && v <= 15 && Math.abs(v * 2 - Math.round(v * 2)) < 1e-9));
     }
-    assert.throws(() => pace(shots, 4 * n + 1));
-    assert.throws(() => pace(shots, 8 * n + 2));
+    assert.throws(() => pace(shots, n * 1 - 0.5));
+    assert.throws(() => pace(shots, n * 15 + 0.5));
+    assert.throws(() => pace(shots, n * 1 + 0.3));
+  }
+  // 가변 컷(3/4/5/4/6/6/7 = 35.0초) 7컷 목표를 그대로 수용한다.
+  const seven = [3, 4, 5, 4, 6, 6, 7].map(d => ({ ...shot, duration: d }));
+  const paced = pace(seven, 35);
+  assert.equal(paced.reduce((a, b) => a + b, 0), 35);
+  assert.ok(paced.every(v => v >= 1 && v <= 15));
+  // 3.5초 같은 0.5초 단위 duration과 범위 밖 duration 검증
+  const draftShot = { ...shot, camera: 'push' };
+  delete draftShot.slots;
+  const ok = adaptDraft({ shots: [{ ...draftShot, duration: 3.5 }] }, 1, roles, ['小橙独自看海。']);
+  assert.equal(ok[0].duration, 3.5);
+  for (const bad of [0.5, 16, 3.3]) {
+    assert.throws(() => adaptDraft({ shots: [{ ...draftShot, duration: bad }] }, 1, roles, ['小橙独自看海。']), /时长/);
   }
 });
 
