@@ -35,3 +35,8 @@ backend/data/gallery.json
 e2e/.data/
 e2e/test-results/
 e2e/playwright-report/
+
+# Python caches
+__pycache__/
+*.pyc
+logs/
