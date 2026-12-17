@@ -3,15 +3,16 @@ const { readImage, demoImage } = require('./assets');
 const director = require('./director');
 const { fetch, Agent } = require('undici');
 const localModels = new Agent();
-const { validateShots, validText, transitionSchema, durations } = require('./shotSchema');
+const { validateShots, validText, transitionSchema, isValidDuration } = require('./shotSchema');
 const miniMaxTextService = require('./minimaxTextService');
 const grokTextService = require('./grokTextService');
+const freeTextService = require('./freeTextService');
 const { log } = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
 
 // Shared visual style to keep frames consistent (also mirrored in imageGenService).
-const BASE_IMAGE_STYLE = process.env.GEMINI_IMAGE_STYLE || "Cinematic neon-noir, teal-magenta palette, volumetric rain and fog, soft bloom, anamorphic lens, shallow depth of field, subtle film grain, 16:9 composition";
+const BASE_IMAGE_STYLE = process.env.GEMINI_IMAGE_STYLE || "Cinematic neon-noir, teal-magenta palette, volumetric rain and fog, soft bloom, anamorphic lens, shallow depth of field, subtle film grain";
 
 // The four bundled photographs are available without any model credentials.
 const demoShots = [
@@ -45,7 +46,7 @@ const retry = async (fn, attempts = 2, delayMs = 400) => {
   throw lastErr;
 };
 
-const textProvider = () => process.env.LLM_PROVIDER?.trim().toLowerCase() || 'gemini';
+const textProvider = () => process.env.LLM_PROVIDER?.trim().toLowerCase() || 'manual';
 
 function hasConfiguredTextApiKey() {
   switch (textProvider()) {
@@ -53,6 +54,7 @@ function hasConfiguredTextApiKey() {
     case 'grok': return grokTextService.hasApiKey();
     case 'minimax': return miniMaxTextService.hasApiKey();
     case 'gemini': return hasKey(process.env.GEMINI_API_KEY);
+    case 'free_chain': return freeTextService.hasAnyKey();
     default: return false;
   }
 }
@@ -63,9 +65,14 @@ function getConfiguredTextModel(fallbackModel = '') {
     case 'grok': return grokTextService.getModel();
     case 'minimax': return miniMaxTextService.getModel();
     case 'gemini': return fallbackModel;
+    case 'free_chain': return process.env.FREE_TEXT_MODEL || 'free_chain';
+    case 'manual': return 'manual';
     default: return null;
   }
 }
+
+let lastChainMeta = null;
+exports.getLastChainMeta = () => lastChainMeta;
 
 const generateTextContent = async (promptParts, model, schema) => {
   if (textProvider() === 'ollama') {
@@ -87,6 +94,21 @@ const generateTextContent = async (promptParts, model, schema) => {
   }
   if (textProvider() === 'grok') return grokTextService.generateContent(promptParts, { schema });
   if (textProvider() === 'minimax') return miniMaxTextService.generateContent(promptParts);
+  if (textProvider() === 'free_chain') {
+    const prompt = promptParts.map(p => p.text || '').join('\n');
+    const result = await freeTextService.generateStructured({
+      prompt, schema, schemaVersion: '1',
+    });
+    lastChainMeta = {
+      provider: result.provider, model: result.model, schemaVersion: result.schemaVersion,
+      prompt: result.prompt, attempts: result.attempts, errors: result.errors,
+    };
+    log('storyboard_free_chain_result', {
+      provider: result.provider, model: result.model, schemaVersion: result.schemaVersion,
+      attempts: result.attempts.length,
+    });
+    return result.text;
+  }
   const response = await gemini(model, promptParts, {
     responseMimeType: 'application/json', responseJsonSchema: schema,
   });
@@ -153,7 +175,7 @@ exports.analyzeShotTransition = async (shotA, shotB) => {
 
   const text = await retry(() => generateTextContent(promptParts, geminiModel, transitionSchema));
   const parsed = parseJson(text);
-  if (!validText(parsed?.transition_prompt) || !durations.includes(parsed.duration)) {
+  if (!validText(parsed?.transition_prompt) || !isValidDuration(parsed.duration)) {
     throw new Error('过渡分析无效，请手动填写运镜描述或重试');
   }
   return parsed;
@@ -169,18 +191,21 @@ exports.generatePrompts = async (sentence, shotCount = 6, styleOverride, refs = 
   const configuredTextModel = getConfiguredTextModel(geminiTextModel);
   const appliedStyle = styleOverride && styleOverride.trim() !== '' ? styleOverride.trim() : BASE_IMAGE_STYLE;
 
-  if (!hasConfiguredTextApiKey()) {
+  if (textProvider() !== 'free_chain' && !hasConfiguredTextApiKey()) {
     log('storyboard_llm_fallback_no_key', { requestedShots: shotCount });
     return director.plan(demoStoryboard(shotCount), target);
   }
 
   log('storyboard_llm_start', { model: configuredTextModel, requestedShots: shotCount });
+  lastChainMeta = null;
 
   const events = director.beats(sentence, shotCount);
   const schema = director.directSchema(shotCount, refs, !!events.length);
   const promptParts = [{ text: director.instructions(sentence, shotCount, appliedStyle, refs, events) }];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const text = await retry(() => generateTextContent(promptParts, geminiTextModel, schema));
+    // 무료 체인은 제공자별 재시도·쿨다운을 Python 쪽에서 처리하므로 전송 오류를 두 번 호출하지 않는다.
+    const attempts = textProvider() === 'free_chain' ? 1 : 2;
+    const text = await retry(() => generateTextContent(promptParts, geminiTextModel, schema), attempts);
     try {
       const output = parseJson(text);
       // Preserve custom text adapters which still return the legacy array format.
@@ -188,10 +213,12 @@ exports.generatePrompts = async (sentence, shotCount = 6, styleOverride, refs = 
       const draft = director.adaptDraft(output, shotCount, refs, events);
       const planned = director.plan(draft, target);
       const verified = validateShots(planned, shotCount);
-      return verified.map((shot, i) => {
+      const rows = verified.map((shot, i) => {
         const { scene, scale, references, line, speaker, cutReason } = planned[i];
         return { ...shot, scene, scale, references, line, speaker, cutReason };
       });
+      if (lastChainMeta) rows.meta = { ...lastChainMeta };
+      return rows;
     } catch (error) {
       if (attempt === 1) throw new Error('分镜校验未通过，请重新生成。' + error.message);
       promptParts.push({ text: '请修正并返回完整分镜。' + error.message + '\n前稿：' + text.slice(0, 10000) });
