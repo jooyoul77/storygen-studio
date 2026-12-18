@@ -13,7 +13,7 @@ exports.listStories = async (_req, res) => {
 
 exports.saveStory = async (req, res) => {
   try {
-    const { id, title, createdAt, shotCount, storyboard, style, videos } = req.body || {};
+    const { id, title, createdAt, shotCount, storyboard, style, videos, aspect, template, news } = req.body || {};
     if (!title || !Array.isArray(storyboard) || storyboard.length === 0) {
       return res.status(400).json({ error: 'title and storyboard are required' });
     }
@@ -25,6 +25,9 @@ exports.saveStory = async (req, res) => {
       storyboard,
       style: style || null,
       videos: videos || [],
+      aspect: aspect || '9:16',
+      template: template === 'news' ? 'news' : 'cartoon',
+      news: news && typeof news === 'object' && !Array.isArray(news) ? news : null,
     };
     await galleryStore.saveStory(story);
     res.json({ story });

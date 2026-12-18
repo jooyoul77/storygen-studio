@@ -10,6 +10,14 @@ const VISUAL_KINDS = ['still', 'split', 'clip'];
 const SOURCES = ['studio_kit', 'upload', 'comfyui'];
 const REF_KINDS = ['character', 'scene', 'prop'];
 const SLOTS = ['S1', 'S2', 'S3', 'S4'];
+const TEMPLATES = ['cartoon', 'news'];
+const TONES = ['up', 'down', 'flat'];
+const CHART_KINDS = ['line', 'bar'];
+const PHOTO_KINDS = ['real', 'graphic'];
+const MAX_TICKER = 8;
+const MAX_STATS = 4;
+const MIN_SERIES = 2;
+const MAX_SERIES = 24;
 
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const tenth = value => Math.round((Number(value) + 1e-9) * 10) / 10;
@@ -70,6 +78,114 @@ function cleanStill(still) {
   };
 }
 
+// --- news 판(Phase 4) -------------------------------------------------------
+
+function text(value, max) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, max) : null;
+}
+
+function cleanTemplate(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (!TEMPLATES.includes(value)) throw new Error('지원하지 않는 template: ' + value);
+  return value;
+}
+
+function cleanStats(stats) {
+  if (!Array.isArray(stats) || !stats.length) return null;
+  if (stats.length > MAX_STATS) throw new Error('stats는 최대 ' + MAX_STATS + '개입니다');
+  const out = [];
+  for (const [i, item] of stats.entries()) {
+    if (!isObject(item)) throw new Error('stats[' + i + ']는 객체여야 합니다');
+    const label = text(item.label, 20);
+    const value = text(item.value, 24);
+    if (!label) throw new Error('stats[' + i + '].label이 비어 있습니다');
+    if (!value) throw new Error('stats[' + i + '].value가 비어 있습니다');
+    const entry = { label, value };
+    const delta = text(item.delta, 12);
+    if (delta) entry.delta = delta;
+    if (item.tone !== undefined) {
+      if (!TONES.includes(item.tone)) throw new Error('stats[' + i + '].tone: ' + TONES.join(',') + ' 중 하나여야 합니다');
+      entry.tone = item.tone;
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
+function cleanChart(chart) {
+  if (!isObject(chart)) return null;
+  const kind = chart.kind === undefined ? 'line' : chart.kind;
+  if (!CHART_KINDS.includes(kind)) throw new Error('chart.kind는 ' + CHART_KINDS.join(',') + ' 중 하나여야 합니다');
+  const title = text(chart.title, 40);
+  if (!title) throw new Error('chart.title이 비어 있습니다');
+  const series = Array.isArray(chart.series) ? chart.series : [];
+  if (series.length < MIN_SERIES || series.length > MAX_SERIES) {
+    throw new Error('chart.series는 ' + MIN_SERIES + '~' + MAX_SERIES + '점이어야 합니다');
+  }
+  const points = series.map((point, i) => {
+    if (!isObject(point)) throw new Error('chart.series[' + i + ']는 객체여야 합니다');
+    const label = text(point.label, 12);
+    const value = Number(point.value);
+    if (!label) throw new Error('chart.series[' + i + '].label이 비어 있습니다');
+    if (!Number.isFinite(value)) throw new Error('chart.series[' + i + '].value는 숫자여야 합니다');
+    return { label, value };
+  });
+  const out = { kind, title, series: points };
+  const unit = text(chart.unit, 12);
+  if (unit) out.unit = unit;
+  const source = text(chart.source, 80);
+  if (source) out.source = source;
+  return out;
+}
+
+/** 컷별 뉴스 메타(헤드라인·치론·숫자 카드·차트·실사 구분). */
+function cleanShotNews(news) {
+  if (!isObject(news)) return null;
+  const out = {};
+  const headline = text(news.headline, 90);
+  if (headline) out.headline = headline;
+  const chiron = text(news.chiron, 40);
+  if (chiron) out.chiron = chiron;
+  const stats = cleanStats(news.stats);
+  if (stats) out.stats = stats;
+  const chart = cleanChart(news.chart);
+  if (chart) out.chart = chart;
+  if (news.photo !== undefined) {
+    if (!PHOTO_KINDS.includes(news.photo)) throw new Error('news.photo는 ' + PHOTO_KINDS.join(',') + ' 중 하나여야 합니다');
+    out.photo = news.photo;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** 프로젝트 공통 뉴스판 값(브랜드·킥커·대표 헤드라인·티커·출처). */
+function cleanProjectNews(news) {
+  if (!isObject(news)) return null;
+  const out = {};
+  const brand = text(news.brand, 80);
+  if (brand) out.brand = brand;
+  const kicker = text(news.kicker, 60);
+  if (kicker) out.kicker = kicker;
+  const headline = text(news.headline, 90);
+  if (headline) out.headline = headline;
+  const source = text(news.source, 120);
+  if (source) out.source = source;
+  if (news.ticker !== undefined) {
+    if (!Array.isArray(news.ticker) || news.ticker.length > MAX_TICKER) {
+      throw new Error('news.ticker는 최대 ' + MAX_TICKER + '개 배열이어야 합니다');
+    }
+    const items = news.ticker.map(item => text(item, 80)).filter(Boolean);
+    if (items.length) out.ticker = items;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function hasNewsBlocks(doc) {
+  if (isObject(doc.project) && isObject(doc.project.news)) return true;
+  return (Array.isArray(doc.shots) ? doc.shots : []).some(shot => isObject(shot) && isObject(shot.news));
+}
+
 function cleanVisual(visual) {
   if (!isObject(visual)) return { kind: 'still' };
   if (visual.kind === 'split') {
@@ -107,6 +223,22 @@ function validateBridge(doc) {
   }
   if (!Number.isInteger(project.fps) || project.fps < 1 || project.fps > 120) {
     errors.push('project.fps는 1~120 정수여야 합니다');
+  }
+  let template = null;
+  try { template = cleanTemplate(project.template); } catch (e) { errors.push('project.template: ' + e.message); }
+  if (template === 'news' && !hasNewsBlocks(doc)) {
+    errors.push("project.template: news 템플릿에는 news 블록(project.news 또는 shots[].news)이 하나 이상 필요합니다");
+  }
+  if (template !== 'news' && hasNewsBlocks(doc)) {
+    errors.push("project.template: news 블록은 template이 'news'일 때만 씁니다");
+  }
+  if (project.news !== undefined) {
+    if (!isObject(project.news)) errors.push('project.news는 객체여야 합니다');
+    else {
+      try {
+        if (!cleanProjectNews(project.news)) errors.push('project.news: 최소 한 항목(brand·kicker·headline·ticker·source)이 필요합니다');
+      } catch (e) { errors.push('project.news: ' + e.message); }
+    }
   }
   const shots = doc.shots;
   if (!Array.isArray(shots) || shots.length < 1 || shots.length > 12) {
@@ -160,6 +292,14 @@ function validateBridge(doc) {
         || !SOURCES.includes(shot.still.source))) {
       errors.push(`${where}.still 형식이 올바르지 않습니다`);
     }
+    if (shot.news !== undefined) {
+      if (!isObject(shot.news)) errors.push(`${where}.news는 객체여야 합니다`);
+      else {
+        try {
+          if (!cleanShotNews(shot.news)) errors.push(`${where}.news: 최소 한 항목(headline·chiron·stats·chart·photo)이 필요합니다`);
+        } catch (e) { errors.push(`${where}.news: ${e.message}`); }
+      }
+    }
   });
   if (!(Math.abs(Number(project.duration_s) - tenth(total)) <= 1e-6)) {
     errors.push(`project.duration_s: 컷 합 ${tenth(total)}과 달라야 합니다`);
@@ -191,6 +331,8 @@ function bridgeShotToProject(shot, index) {
   if (refs) out.references = refs;
   const still = cleanStill(shot.still);
   if (still) { out.still = still; out.assetId = still.assetId; }
+  const news = cleanShotNews(shot.news);
+  if (news) out.news = news;
   return out;
 }
 
@@ -215,6 +357,10 @@ function bridgeToProject(bridge) {
   for (const key of ['brand', 'style_lock', 'character_lock']) {
     if (project[key]) out[key] = project[key];
   }
+  const template = cleanTemplate(project.template);
+  if (template) out.template = template;
+  const news = cleanProjectNews(project.news);
+  if (news) out.news = news;
   return out;
 }
 
@@ -248,6 +394,8 @@ function projectShotToBridge(shot, index, start) {
   let still = cleanStill(shot.still);
   if (!still && isAssetId(shot.assetId)) still = { assetId: shot.assetId, source: 'upload' };
   if (still) out.still = still;
+  const news = cleanShotNews(shot.news);
+  if (news) out.news = news;
   return out;
 }
 
@@ -280,6 +428,10 @@ function projectToBridge(project) {
     const value = project[key] || (key === 'style_lock' ? project.style : undefined);
     if (value) meta[key] = value;
   }
+  const template = cleanTemplate(project.template);
+  if (template) meta.template = template;
+  const news = cleanProjectNews(project.news);
+  if (news) meta.news = news;
   const doc = { schema: SCHEMA_ID, project: meta, shots };
   const errors = validateBridge(doc);
   if (errors.length) throw new Error('브리지 계약 검증 실패: ' + errors.join('; '));
@@ -295,6 +447,7 @@ function canonical(value) {
 }
 
 module.exports = {
-  SCHEMA_ID, validateBridge, bridgeToProject, projectToBridge, canonical,
+  SCHEMA_ID, TEMPLATES, validateBridge, bridgeToProject, projectToBridge, canonical,
   cleanMotion, cleanSubtitle, cleanSfx, cleanReferences, cleanStill, cleanVisual, isAssetId,
+  cleanTemplate, cleanShotNews, cleanProjectNews, hasNewsBlocks,
 };

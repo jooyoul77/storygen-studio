@@ -81,7 +81,7 @@ function ShotGrid({ board, clips, onSelect, edit, disabled }) {
 
 export default function Workspace({ board, config, clips, actions, videos, busy, voice, timeline, processing, startAt, paused,
   planError, renderIndex, videoLoading, aspect = '9:16', progressJob = null, autopilotLoading = false,
-  bakeLoading = false, stopLoading = false }) {
+  bakeLoading = false, stopLoading = false, template = 'cartoon' }) {
   const [section, setSection] = useState('shots');
   const [grid, setGrid] = useState(false);
   const [picks, setPicks] = useState(board[0].dub?.mapping || {});
@@ -106,6 +106,12 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
         {section === 'shots' && grid && <Tool icon="board" onClick={() => setGrid(false)}>한 컷 보기</Tool>}
         <Button variant="light" disabled={busy || !board.length} loading={autopilotLoading}
           onClick={() => actions.autopilot?.()} leftSection={<Icon name="play" />}>자동 실행</Button>
+        <select className="metadata" aria-label="굽기 렌더러" value={template} disabled={busy || bakeLoading}
+          title="완제품 굽기에 쓸 렌더러(스킬)를 고릅니다"
+          onChange={event => actions.setTemplate?.(event.target.value)}>
+          <option value="cartoon">카툰(sian)</option>
+          <option value="news">뉴스(Remotion)</option>
+        </select>
         <Button variant="light" disabled={busy || !board.length} loading={bakeLoading}
           onClick={() => actions.bake?.()} leftSection={<Icon name="film" />}>완제품 굽기</Button>
         <Button className="primary" disabled={busy || !canRender} loading={videoLoading && renderIndex === undefined}
@@ -184,7 +190,7 @@ export default function Workspace({ board, config, clips, actions, videos, busy,
           <img src={video.poster || board[0].imageUrl} alt="" /><span className="big-play"><Icon name="play" size={23} /></span>
         </button>
         <div className="row">
-          <h3>{video.kind === 'bake' ? '완제품(sian)' : video.url.includes('/mix_') ? '믹스 버전' : '합성 영상'} #{i + 1}</h3>
+          <h3>{video.kind === 'bake' ? (video.skill === 'news' ? '완제품(뉴스)' : '완제품(sian)') : video.url.includes('/mix_') ? '믹스 버전' : '합성 영상'} #{i + 1}</h3>
           <a className="tool" href={video.url} target="_blank" rel="noreferrer" download><Icon name="download" />MP4</a>
         </div>
         <p className="metadata">{new Date(video.createdAt).toLocaleString()}</p>

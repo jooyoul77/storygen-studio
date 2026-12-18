@@ -10,7 +10,21 @@
     "duration_s": 65.0,
     "brand": "숫자로 읽는 세상",
     "style_lock": "Dark navy economic news short style: photorealistic editorial imagery with deep blue tones, clean cinematic lighting, high detail, no logos, no watermarks, no text, no captions.",
-    "character_lock": "캐릭터 없음. 경제 뉴스 숫자 카드·차트 도식이 화면을 구성한다."
+    "character_lock": "캐릭터 없음. 경제 뉴스 숫자 카드·차트 도식이 화면을 구성한다.",
+    "template": "news",
+    "news": {
+      "brand": "숫자로 읽는 세상",
+      "kicker": "미국증시 마감",
+      "headline": "간밤 나스닥 +3.99% 대반등",
+      "ticker": [
+        "나스닥 24,384.68 +3.99%",
+        "엔비디아 +10%대",
+        "VIX 20.41 −14.14%",
+        "코스피 5,153.66 +2.26%",
+        "원·달러 1,340.62원"
+      ],
+      "source": "숫자로 읽는 세상 · 2026-12-18"
+    }
   },
   "shots": [
     {
@@ -43,7 +57,55 @@
         "assetId": "df5c9abd1dc2fc51c9325a0efd6021bc22821a361f84be2bb02b68a00dac9eb3.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "headline": "간밤 뉴욕증시 대반등",
+        "chiron": "미국증시 마감",
+        "stats": [
+          {
+            "label": "나스닥",
+            "value": "24,384.68",
+            "delta": "+3.99%",
+            "tone": "up"
+          },
+          {
+            "label": "S&P 500",
+            "value": "7,182.52",
+            "delta": "+2.99%",
+            "tone": "up"
+          },
+          {
+            "label": "다우존스",
+            "value": "48,893.14",
+            "delta": "+2.04%",
+            "tone": "up"
+          }
+        ],
+        "chart": {
+          "kind": "bar",
+          "title": "간밤 주요 지수 상승률",
+          "unit": "%",
+          "source": "숫자로 읽는 세상 · 2026-12-18 마감",
+          "series": [
+            {
+              "label": "나스닥",
+              "value": 3.99
+            },
+            {
+              "label": "S&P500",
+              "value": 2.99
+            },
+            {
+              "label": "다우",
+              "value": 2.04
+            },
+            {
+              "label": "러셀2000",
+              "value": 2.15
+            }
+          ]
+        }
+      }
     },
     {
       "shot": 2,
@@ -75,7 +137,23 @@
         "assetId": "5f1e95025726d43f908aae3625a9cc1ed34c83a694aa63af48f2d9bda57edc4f.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "headline": "엔비디아 10%대 급등",
+        "chiron": "왜 올랐나 · AI·반도체",
+        "stats": [
+          {
+            "label": "엔비디아",
+            "value": "+10%대",
+            "tone": "up"
+          },
+          {
+            "label": "반도체 지수",
+            "value": "+7% 안팎",
+            "tone": "up"
+          }
+        ]
+      }
     },
     {
       "shot": 3,
@@ -107,7 +185,35 @@
         "assetId": "5fbc02f103170e00a6d70cba3e5a1f07ab851a7293106066166b735ead9b1509.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "headline": "과매도 반등, 공포지수 급락",
+        "chiron": "과매도 반등",
+        "stats": [
+          {
+            "label": "VIX",
+            "value": "20.41",
+            "delta": "−14.14%",
+            "tone": "down"
+          }
+        ],
+        "chart": {
+          "kind": "bar",
+          "title": "고점 대비 하락률",
+          "unit": "%",
+          "source": "숫자로 읽는 세상 · 2026-12-18",
+          "series": [
+            {
+              "label": "나스닥100",
+              "value": -15
+            },
+            {
+              "label": "엔비디아",
+              "value": -50
+            }
+          ]
+        }
+      }
     },
     {
       "shot": 4,
@@ -151,7 +257,32 @@
         "assetId": "daa4cf3d4ed8d1d241d60b245140661a5bcfef09ef58f6380fb4e646f528d1cf.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "headline": "위험·안전자산 동반 상승",
+        "chiron": "비트코인·금·원유",
+        "photo": "real",
+        "stats": [
+          {
+            "label": "비트코인",
+            "value": "45,906",
+            "delta": "+4.36%",
+            "tone": "up"
+          },
+          {
+            "label": "금",
+            "value": "3,728.20",
+            "delta": "+2.46%",
+            "tone": "up"
+          },
+          {
+            "label": "WTI 원유",
+            "value": "80.69",
+            "delta": "+3.00%",
+            "tone": "up"
+          }
+        ]
+      }
     },
     {
       "shot": 5,
@@ -183,7 +314,24 @@
         "assetId": "2f1df26bde0cc55ea04267123e20c9d48f410d1a7594093af1c53bb0d74a25f0.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "headline": "코스피·원·달러 환율",
+        "chiron": "한국 시장",
+        "stats": [
+          {
+            "label": "코스피(전일)",
+            "value": "5,153.66",
+            "delta": "+2.26%",
+            "tone": "up"
+          },
+          {
+            "label": "원·달러",
+            "value": "1,340.62원",
+            "tone": "flat"
+          }
+        ]
+      }
     },
     {
       "shot": 6,
@@ -215,7 +363,10 @@
         "assetId": "22950d36bbddad67007d2be13385164afdb9fd6ae8cd4c069ba0b562181b80df.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "chiron": "오늘 아침 체크 2가지"
+      }
     },
     {
       "shot": 7,
@@ -247,7 +398,11 @@
         "assetId": "22950d36bbddad67007d2be13385164afdb9fd6ae8cd4c069ba0b562181b80df.png",
         "source": "upload"
       },
-      "visual": { "kind": "still" }
+      "visual": { "kind": "still" },
+      "news": {
+        "headline": "간밤 대반등, 오늘도 이어질까요?",
+        "chiron": "댓글 질문 · 구독"
+      }
     }
   ]
 }

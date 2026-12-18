@@ -72,6 +72,8 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [processing, setProcessing] = useState(null);
   const [aspect, setAspect] = useState('9:16');
+  const [template, setTemplate] = useState('cartoon');
+  const [newsMeta, setNewsMeta] = useState(null);
   const [projectMeta, setProjectMeta] = useState({});
   const [progressJob, setProgressJob] = useState(null);
   const [autopilotLoading, setAutopilotLoading] = useState(false);
@@ -241,6 +243,8 @@ function App() {
     setTitle(project.title);
     setStyle(project.style || '');
     setAspect(project.aspect === '16:9' ? '16:9' : '9:16');
+    setTemplate(project.template === 'news' ? 'news' : 'cartoon');
+    setNewsMeta(project.news && typeof project.news === 'object' ? project.news : null);
     setProjectMeta(meta);
     setProgressJob(null);
     setCurrentStoryId(project.id || null);
@@ -280,6 +284,7 @@ function App() {
       id: id || undefined, title,
       createdAt: savedStories.find(s => s.id === id)?.createdAt || new Date().toISOString(),
       shotCount: board.length, storyboard: board, style, videos: nextVideos, aspect,
+      template, news: newsMeta,
     });
     setSavedStories(prev => [saved, ...prev.filter(s => s.id !== saved.id)]);
     setCurrentStoryId(saved.id);
@@ -449,8 +454,8 @@ function App() {
     setError(null);
     try {
       const id = await persist();
-      const result = await bakeProjectApi(id, {});
-      setProgressJob({ id: result.jobId, kind: 'bake', title: '완제품 굽기', status: 'running', percent: 0, stages: [], shots: [] });
+      const result = await bakeProjectApi(id, { template });
+      setProgressJob({ id: result.jobId, kind: 'bake', title: template === 'news' ? '완제품 굽기 (뉴스)' : '완제품 굽기', status: 'running', percent: 0, stages: [], shots: [] });
       setNotice('완제품 굽기를 시작했습니다');
     } catch (err) {
       setError(err.message);
@@ -512,6 +517,7 @@ function App() {
     dub: dub => updateShot(0, { ...storyboard[0], dub }),
     autopilot: startAutopilot,
     bake: startBake,
+    setTemplate: next => setTemplate(next === 'news' ? 'news' : 'cartoon'),
     stopJob,
   };
 
@@ -569,7 +575,7 @@ function App() {
         paused={!!(settings || fullscreenVideo || showLogs || editing !== null || leaving || previewImage || reviewIndex !== null)} timeline={timeline} voice={voice} config={config} clips={clips}
         videos={videos} processing={processing} busy={busy} actions={actions} planError={planError}
         renderIndex={renderIndex} videoLoading={videoLoading} aspect={aspect} progressJob={progressJob} autopilotLoading={autopilotLoading}
-        bakeLoading={bakeLoading} stopLoading={stopLoading} /> :
+        bakeLoading={bakeLoading} stopLoading={stopLoading} template={template} /> :
         <main><Start config={config} configFailed={configFailed} stories={savedStories} galleryLoading={galleryLoading} busy={busy} loading={loading}
           onCreate={handleSubmit} onOpen={open} onRemove={setRemoving} onSample={startSample}
           onPreview={shots => { setPreviewIndex(0); setPreviewBoard(shots); }}

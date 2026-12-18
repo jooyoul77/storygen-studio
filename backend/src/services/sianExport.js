@@ -198,6 +198,7 @@ function buildSianExport({ project, bridge, outDir, assetPaths, shortMakerDir, s
 
   const targetDir = path.resolve(outDir || path.join(exportRoot(), slug));
   const renderDir = path.join(targetDir, 'render');
+  const reportFile = path.join(renderDir, slug + '_report.json');
   const shots = [];
   const overlays = [];
   const visuals = {};
@@ -307,6 +308,7 @@ function buildSianExport({ project, bridge, outDir, assetPaths, shortMakerDir, s
     overlays: path.join(targetDir, 'text-overlays.json'),
     visuals: path.join(targetDir, 'visuals.json'),
     manifest: path.join(targetDir, 'export-manifest.json'),
+    report: reportFile,
   };
   const script = path.join(shortDir, 'scripts', 'sian_to_video.py');
   const python = process.env.SIAN_PYTHON || 'python';
@@ -321,6 +323,7 @@ function buildSianExport({ project, bridge, outDir, assetPaths, shortMakerDir, s
     '--fps', String(fps),
     '--motion', motionMode,
     '--max-i2v', String(i2vCount),
+    '--json-out', reportFile,
   ];
   const manifest = {
     schema: MANIFEST_SCHEMA,
@@ -374,4 +377,6 @@ module.exports = {
   inferBeat,
   cameraFor,
   pathInside,
+  makeResolver,
+  resolveVisualFile,
 };

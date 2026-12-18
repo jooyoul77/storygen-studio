@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://storygen.local/schemas/news_props_v1.schema.json",
+  "title": "storygen_news_props_v1",
+  "description": "StoryGen 뉴스 굽기 스킬이 Remotion 뉴스판 컴포지션(StoryGenNews)에 넘기는 입력. 좌표는 렌더러가 계산하지 않도록 props 안에서 확정한다.",
+  "type": "object",
+  "required": ["schema", "generatedAt", "template", "renderer", "format", "palette", "type_scale", "layout", "shots", "assets", "audio"],
+  "additionalProperties": true,
+  "properties": {
+    "schema": { "const": "storygen_news_props_v1" },
+    "generatedAt": { "type": "string", "minLength": 1 },
+    "template": { "const": "news" },
+    "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "title": { "type": "string" },
+    "brand": { "type": "string" },
+    "kicker": { "type": "string" },
+    "headline": { "type": "string" },
+    "ticker": { "type": "array", "maxItems": 8, "items": { "type": "string" } },
+    "source": { "type": "string" },
+    "renderer": {
+      "type": "object",
+      "required": ["entry", "composition", "propsFile", "cwd"],
+      "additionalProperties": true,
+      "properties": {
+        "project": { "type": "string" },
+        "entry": { "type": "string", "minLength": 1 },
+        "composition": { "type": "string", "minLength": 1 },
+        "propsFile": { "type": "string", "minLength": 1 },
+        "cwd": { "type": "string", "minLength": 1 }
+      }
+    },
+    "format": {
+      "type": "object",
+      "required": ["width", "height", "fps", "frames", "duration_s", "aspect", "transition_frames"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 64, "maximum": 4096 },
+        "height": { "type": "integer", "minimum": 64, "maximum": 4096 },
+        "fps": { "type": "integer", "minimum": 1, "maximum": 120 },
+        "frames": { "type": "integer", "minimum": 1 },
+        "duration_s": { "type": "number", "exclusiveMinimum": 0 },
+        "aspect": { "type": "string", "enum": ["9:16", "16:9"] },
+        "transition_frames": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "required": ["bg", "panel", "ink", "sub", "accent", "alert"],
+      "additionalProperties": { "type": "string" }
+    },
+    "type_scale": {
+      "type": "object",
+      "required": ["headline", "kicker", "stat_label", "stat_value", "chiron", "ticker", "source"],
+      "additionalProperties": { "type": "number" }
+    },
+    "layout": {
+      "type": "object",
+      "required": ["safe", "kicker", "headline", "chart", "stats", "statGap", "chiron", "ticker", "source"],
+      "additionalProperties": true,
+      "properties": {
+        "safe": { "$ref": "#/$defs/rect" },
+        "kicker": { "$ref": "#/$defs/rect" },
+        "headline": { "$ref": "#/$defs/rect" },
+        "chart": { "$ref": "#/$defs/rect" },
+        "stats": { "$ref": "#/$defs/rect" },
+        "source": { "$ref": "#/$defs/rect" },
+        "chiron": { "$ref": "#/$defs/rect" },
+        "ticker": { "$ref": "#/$defs/rect" },
+        "statGap": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["index", "id", "start", "end", "duration", "frames", "headline", "chiron", "stats", "chart", "photo", "background"],
+        "additionalProperties": false,
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "id": { "type": "string", "minLength": 1 },
+          "start": { "type": "number", "minimum": 0 },
+          "end": { "type": "number", "minimum": 0 },
+          "duration": { "type": "number", "exclusiveMinimum": 0 },
+          "frames": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 } },
+          "headline": { "type": ["string", "null"] },
+          "chiron": { "type": ["string", "null"] },
+          "stats": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/stat" } },
+          "chart": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/chart" }] },
+          "photo": { "type": "string", "enum": ["real", "graphic"] },
+          "background": {
+            "type": "object",
+            "required": ["kind", "kenburns"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "const": "still" },
+              "asset": { "type": ["string", "null"] },
+              "kenburns": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }
+            }
+          },
+          "line": { "type": "string" },
+          "subtitle": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["text"], "additionalProperties": false, "properties": { "text": { "type": "string" } } }] }
+        }
+      }
+    },
+    "assets": { "type": "object", "additionalProperties": { "type": "string" } },
+    "audio": {
+      "type": "object",
+      "required": ["file", "muted"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": ["string", "null"] },
+        "muted": { "type": "boolean" }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "outDir": { "type": ["string", "null"] }
+  },
+  "$defs": {
+    "rect": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "type": "number" }
+    },
+    "stat": {
+      "type": "object",
+      "required": ["label", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "value": { "type": "string" },
+        "delta": { "type": "string" },
+        "tone": { "type": "string", "enum": ["up", "down", "flat"] }
+      }
+    },
+    "chart": {
+      "type": "object",
+      "required": ["kind", "title", "series"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["line", "bar"] },
+        "title": { "type": "string" },
+        "unit": { "type": "string" },
+        "source": { "type": "string" },
+        "series": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "required": ["label", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "label": { "type": "string" },
+              "value": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

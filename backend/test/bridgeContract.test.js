@@ -77,3 +77,57 @@ test('invalid aspect, dimensions, duration sum, duration step and mode are rejec
   }));
   assert.ok(validateBridge(tooManyRefs).some(e => /references/.test(e)));
 });
+
+// ---------------------------------------------------------- Phase 4: news
+
+const newsFixturePath = path.join(root, 'fixtures/nasdaq_20261218.bridge.json');
+const newsFixture = () => JSON.parse(fs.readFileSync(newsFixturePath, 'utf8'));
+
+test('news fixture declares template/news blocks and round-trips with diff 0', () => {
+  const doc = newsFixture();
+  assert.deepEqual(validateBridge(doc), []);
+  assert.equal(doc.project.template, 'news');
+  const project = bridgeToProject(doc);
+  assert.equal(project.template, 'news');
+  assert.equal(project.news.kicker, '미국증시 마감');
+  assert.equal(project.storyboard[0].news.stats[0].value, '24,384.68');
+  assert.equal(project.storyboard[2].news.chart.kind, 'bar');
+  assert.equal(project.storyboard[3].news.photo, 'real');
+  assert.equal(canonical(projectToBridge(project)), canonical(doc));
+});
+
+test('JS news conversion matches sg_bridge.py output', () => {
+  const script = path.join(root, 'scripts/sg_bridge.py');
+  const result = spawnSync(process.env.PYTHON || 'python3', [script, 'to-project', newsFixturePath], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(bridgeToProject(newsFixture()), JSON.parse(result.stdout));
+});
+
+test('news blocks are rejected without the news template and news template needs news blocks', () => {
+  const wrongTemplate = newsFixture();
+  delete wrongTemplate.project.template;
+  assert.ok(validateBridge(wrongTemplate).some(e => /template/.test(e) && /news/.test(e)));
+
+  const emptyNews = newsFixture();
+  delete emptyNews.project.news;
+  for (const shot of emptyNews.shots) delete shot.news;
+  assert.ok(validateBridge(emptyNews).some(e => /news 블록|news block/.test(e)));
+});
+
+test('news stat count, chart points, tone and photo values are validated', () => {
+  const tooManyStats = newsFixture();
+  tooManyStats.shots[0].news.stats = Array.from({ length: 5 }, (_v, i) => ({ label: 'L' + i, value: 'V' + i }));
+  assert.ok(validateBridge(tooManyStats).some(e => /stats/.test(e)));
+
+  const onePoint = newsFixture();
+  onePoint.shots[2].news.chart.series = [{ label: '하루', value: 20.41 }];
+  assert.ok(validateBridge(onePoint).some(e => /series/.test(e)));
+
+  const badTone = newsFixture();
+  badTone.shots[0].news.stats[0].tone = 'sideways';
+  assert.ok(validateBridge(badTone).some(e => /tone/.test(e)));
+
+  const badPhoto = newsFixture();
+  badPhoto.shots[3].news.photo = 'video';
+  assert.ok(validateBridge(badPhoto).some(e => /photo/.test(e)));
+});

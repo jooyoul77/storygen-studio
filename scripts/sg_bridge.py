@@ -24,6 +24,14 @@ ASPECTS = {
 }
 DEFAULT_ASPECT = "9:16"
 SCHEMA_ID = "shots_bridge_v1"
+TEMPLATES = ("cartoon", "news")
+TONES = ("up", "down", "flat")
+CHART_KINDS = ("line", "bar")
+PHOTO_KINDS = ("real", "graphic")
+MAX_TICKER = 8
+MAX_STATS = 4
+MIN_SERIES = 2
+MAX_SERIES = 24
 
 
 class BridgeError(ValueError):
@@ -130,6 +138,33 @@ def validate_bridge(doc: dict) -> list[str]:
         errors.append(
             f"project.duration_s: expected {_tenth(total)} from shot sum, got {declared!r}"
         )
+    template = None
+    try:
+        template = _clean_template(project.get("template"))
+    except BridgeError as exc:
+        errors.append(f"project.template: {exc}")
+    if template == "news" and not _has_news_blocks(doc):
+        errors.append("project.template: a news template needs at least one news block")
+    if template != "news" and _has_news_blocks(doc):
+        errors.append("project.template: news blocks are only allowed with template 'news'")
+    if "news" in project:
+        if not isinstance(project["news"], dict):
+            errors.append("project.news: must be an object")
+        else:
+            try:
+                _clean_project_news(project["news"])
+            except BridgeError as exc:
+                errors.append(f"project.news: {exc}")
+    for i, shot in enumerate(shots):
+        if "news" not in shot:
+            continue
+        if not isinstance(shot["news"], dict):
+            errors.append(f"shots[{i}].news: must be an object")
+            continue
+        try:
+            _clean_shot_news(shot["news"])
+        except BridgeError as exc:
+            errors.append(f"shots[{i}].news: {exc}")
     return errors
 
 
@@ -214,6 +249,130 @@ def _clean_visual(visual):
     return {"kind": "still"}
 
 
+def _text(value, limit: int):
+    """앞뒤 공백을 지우고 상한까지 자른 표시 문자열. 비어 있으면 None."""
+    if not isinstance(value, str):
+        return None
+    trimmed = value.strip()
+    return trimmed[:limit] if trimmed else None
+
+
+def _clean_template(value):
+    if value is None or value == "":
+        return None
+    if value not in TEMPLATES:
+        raise BridgeError(f"unsupported template: {value!r}")
+    return value
+
+
+def _clean_stats(stats):
+    if not isinstance(stats, list) or not stats:
+        return None
+    if len(stats) > MAX_STATS:
+        raise BridgeError(f"stats allows at most {MAX_STATS} items")
+    out = []
+    for i, item in enumerate(stats):
+        if not isinstance(item, dict):
+            raise BridgeError(f"stats[{i}] must be an object")
+        label = _text(item.get("label"), 20)
+        value = _text(item.get("value"), 24)
+        if not label:
+            raise BridgeError(f"stats[{i}].label is empty")
+        if not value:
+            raise BridgeError(f"stats[{i}].value is empty")
+        entry = {"label": label, "value": value}
+        delta = _text(item.get("delta"), 12)
+        if delta:
+            entry["delta"] = delta
+        if "tone" in item:
+            if item["tone"] not in TONES:
+                raise BridgeError(f"stats[{i}].tone must be one of {TONES}")
+            entry["tone"] = item["tone"]
+        out.append(entry)
+    return out
+
+
+def _clean_chart(chart):
+    if not isinstance(chart, dict):
+        return None
+    kind = chart.get("kind") or "line"
+    if kind not in CHART_KINDS:
+        raise BridgeError(f"chart.kind must be one of {CHART_KINDS}")
+    title = _text(chart.get("title"), 40)
+    if not title:
+        raise BridgeError("chart.title is empty")
+    series = chart.get("series")
+    if not isinstance(series, list) or not (MIN_SERIES <= len(series) <= MAX_SERIES):
+        raise BridgeError(f"chart.series must have {MIN_SERIES} to {MAX_SERIES} points")
+    points = []
+    for i, point in enumerate(series):
+        if not isinstance(point, dict):
+            raise BridgeError(f"chart.series[{i}] must be an object")
+        label = _text(point.get("label"), 12)
+        value = point.get("value")
+        if not label:
+            raise BridgeError(f"chart.series[{i}].label is empty")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise BridgeError(f"chart.series[{i}].value must be a finite number")
+        points.append({"label": label, "value": float(value)})
+    out = {"kind": kind, "title": title, "series": points}
+    unit = _text(chart.get("unit"), 12)
+    if unit:
+        out["unit"] = unit
+    source = _text(chart.get("source"), 80)
+    if source:
+        out["source"] = source
+    return out
+
+
+def _clean_shot_news(news):
+    if not isinstance(news, dict):
+        return None
+    out = {}
+    headline = _text(news.get("headline"), 90)
+    if headline:
+        out["headline"] = headline
+    chiron = _text(news.get("chiron"), 40)
+    if chiron:
+        out["chiron"] = chiron
+    stats = _clean_stats(news.get("stats"))
+    if stats:
+        out["stats"] = stats
+    chart = _clean_chart(news.get("chart"))
+    if chart:
+        out["chart"] = chart
+    if "photo" in news:
+        if news["photo"] not in PHOTO_KINDS:
+            raise BridgeError(f"news.photo must be one of {PHOTO_KINDS}")
+        out["photo"] = news["photo"]
+    return out or None
+
+
+def _clean_project_news(news):
+    if not isinstance(news, dict):
+        return None
+    out = {}
+    for key, limit in (("brand", 80), ("kicker", 60), ("headline", 90), ("source", 120)):
+        value = _text(news.get(key), limit)
+        if value:
+            out[key] = value
+    ticker = news.get("ticker")
+    if ticker is not None:
+        if not isinstance(ticker, list) or len(ticker) > MAX_TICKER:
+            raise BridgeError(f"news.ticker allows at most {MAX_TICKER} items")
+        items = [t for t in (_text(x, 80) for x in ticker) if t]
+        if items:
+            out["ticker"] = items
+    return out or None
+
+
+def _has_news_blocks(doc):
+    project = doc.get("project") if isinstance(doc.get("project"), dict) else {}
+    if isinstance(project.get("news"), dict):
+        return True
+    return any(isinstance(s, dict) and isinstance(s.get("news"), dict) for s in (doc.get("shots") or []))
+
+
 def bridge_shot_to_project(shot: dict, index: int) -> dict:
     """브리지 컷 → StoryGen 스토리보드 컷."""
     duration = _half_step(shot.get("duration"))
@@ -244,6 +403,9 @@ def bridge_shot_to_project(shot: dict, index: int) -> dict:
     if still:
         out["still"] = still
         out["assetId"] = still["assetId"]
+    news = _clean_shot_news(shot.get("news"))
+    if news:
+        out["news"] = news
     return out
 
 
@@ -271,6 +433,12 @@ def to_project(bridge: dict) -> dict:
     for key in ("brand", "style_lock", "character_lock"):
         if project.get(key):
             out[key] = project[key]
+    template = _clean_template(project.get("template"))
+    if template:
+        out["template"] = template
+    news = _clean_project_news(project.get("news"))
+    if news:
+        out["news"] = news
     out["duration_s"] = project.get("duration_s")
     return out
 
@@ -308,6 +476,9 @@ def project_shot_to_bridge(shot: dict, index: int, start: float) -> dict:
         still = {"assetId": shot["assetId"], "source": "upload"}
     if still:
         out["still"] = still
+    news = _clean_shot_news(shot.get("news"))
+    if news:
+        out["news"] = news
     return out
 
 
@@ -345,6 +516,12 @@ def to_bridge(project: dict) -> dict:
             value = project.get("style")
         if value:
             meta[key] = value
+    template = _clean_template(project.get("template"))
+    if template:
+        meta["template"] = template
+    news = _clean_project_news(project.get("news"))
+    if news:
+        meta["news"] = news
     doc = {"schema": SCHEMA_ID, "project": meta, "shots": shots}
     errors = validate_bridge(doc)
     if errors:

@@ -71,3 +71,35 @@ test('invalid dimensions, durations and non-hold modes are rejected', () => {
   fs.writeFileSync(badModePath, JSON.stringify(badMode));
   assert.notEqual(run(['validate', badModePath]).status, 0);
 });
+
+// ---------------------------------------------------------- Phase 4: news
+
+const newsFixture = path.join(root, 'fixtures/nasdaq_20261218.bridge.json');
+
+test('nasdaq news fixture validates and round-trips in the Python bridge', () => {
+  const valid = run(['validate', newsFixture]);
+  assert.equal(valid.status, 0, valid.stderr || valid.stdout);
+  const trip = run(['roundtrip', newsFixture]);
+  assert.equal(trip.status, 0, trip.stderr || trip.stdout);
+  assert.match(trip.stdout, /diff 0/);
+  const out = path.join(temp, 'nasdaq_project.json');
+  const toProject = run(['to-project', newsFixture, '-o', out]);
+  assert.equal(toProject.status, 0, toProject.stderr);
+  const project = JSON.parse(fs.readFileSync(out, 'utf8'));
+  assert.equal(project.template, 'news');
+  assert.equal(project.news.brand, '숫자로 읽는 세상');
+  assert.equal(project.storyboard[3].news.photo, 'real');
+  const back = run(['to-bridge', out]);
+  assert.equal(back.status, 0, back.stderr);
+  assert.deepEqual(JSON.parse(back.stdout), JSON.parse(fs.readFileSync(newsFixture, 'utf8')));
+});
+
+test('the Python bridge rejects news blocks under the cartoon template', () => {
+  const doc = JSON.parse(fs.readFileSync(fixture, 'utf8'));
+  doc.shots[0].news = { headline: '카툰에는 뉴스판이 없다' };
+  const badPath = path.join(temp, 'cartoon_with_news.json');
+  fs.writeFileSync(badPath, JSON.stringify(doc));
+  const result = run(['validate', badPath]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout + result.stderr, /template/);
+});

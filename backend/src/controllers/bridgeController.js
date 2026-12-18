@@ -67,7 +67,8 @@ exports.exportSian = async (req, res) => {
     if (!project && !bridge && body.projectId) {
       const story = await galleryStore.getStory(String(body.projectId));
       if (!story) return res.status(404).json({ error: '프로젝트를 찾을 수 없습니다' });
-      project = { title: story.title, style: story.style, storyboard: story.storyboard, aspect: story.aspect, videos: story.videos };
+      project = { title: story.title, style: story.style, storyboard: story.storyboard, aspect: story.aspect,
+        videos: story.videos, template: story.template, news: story.news };
     }
     let outDir;
     if (body.outDir) {

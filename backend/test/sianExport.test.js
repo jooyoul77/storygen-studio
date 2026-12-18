@@ -117,7 +117,14 @@ test('written export passes sian_to_video.py dry-run when split assets are suppl
     assetPaths: { 'kr_bathroom_01/before.png': beforeFile, 'kr_bathroom_01/after.png': afterFile },
   });
   writeSianExport(result);
-  for (const file of Object.values(result.manifest.files)) assert.ok(fs.existsSync(file), file);
+  for (const [key, file] of Object.entries(result.manifest.files)) {
+    if (key === 'report') continue; // report는 렌더가 끝나야 생긴다
+    assert.ok(fs.existsSync(file), file);
+  }
+  assert.equal(result.manifest.files.report, path.join(result.manifest.command.renderDir,
+    result.manifest.slug + '_report.json'));
+  assert.equal(result.manifest.command.args[result.manifest.command.args.indexOf('--json-out') + 1],
+    result.manifest.files.report);
   assert.equal(result.manifest.unresolved.length, 0);
   const script = path.join(shortMaker, 'scripts/sian_to_video.py');
   const run = spawnSync('python3', [script, '--shots', result.manifest.files.shots,
@@ -138,7 +145,10 @@ test('API export-sian writes files, enforces export root, and rejects invalid in
   const body = await res.json();
   assert.equal(body.written, true);
   assert.ok(body.manifest.outDir.startsWith(exportRoot()));
-  for (const file of Object.values(body.manifest.files)) assert.ok(fs.existsSync(file), file);
+  for (const [key, file] of Object.entries(body.manifest.files)) {
+    if (key === 'report') continue; // report는 렌더가 끝나야 생긴다
+    assert.ok(fs.existsSync(file), file);
+  }
   assert.equal(body.shotsDoc.shots.length, 7);
 
   const outside = await post('/bridge/export-sian', { project: imported.project, outDir: path.join(temp, '..', 'escape') });

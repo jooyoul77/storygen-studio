@@ -129,7 +129,11 @@ test('CLI imports fixture with kit assets, runs mock-ComfyUI autopilot, and expo
   assert.ok(summary.kitAssets >= 5, 'studio_kit hash assets are attached');
   assert.equal(summary.progress.percent, 100);
   assert.match(summary.sian.outDir, /exports/);
-  for (const file of Object.values(summary.sian.files)) assert.ok(fs.existsSync(file), file);
+  for (const [key, file] of Object.entries(summary.sian.files)) {
+    if (key === 'report') continue; // report는 렌더가 끝나야 생긴다
+    assert.ok(fs.existsSync(file), file);
+  }
+  assert.match(summary.sian.files.report, /_report\.json$/);
   assert.match(summary.sian.command.shell, /sian_to_video\.py/);
   assert.equal(mock.requests.filter(r => r.path === '/prompt').length, 7);
 

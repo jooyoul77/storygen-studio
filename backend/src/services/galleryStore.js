@@ -38,6 +38,15 @@ if (!hasAspectColumn) {
   db.exec("ALTER TABLE stories ADD COLUMN aspect TEXT DEFAULT '9:16';");
 }
 
+// Phase 4: 굽기 스킬/뉴스판 메타 (idempotent)
+const columns = new Set(db.prepare('PRAGMA table_info(stories)').all().map((row) => row.name));
+if (!columns.has('template')) {
+  db.exec("ALTER TABLE stories ADD COLUMN template TEXT DEFAULT 'cartoon';");
+}
+if (!columns.has('news')) {
+  db.exec('ALTER TABLE stories ADD COLUMN news TEXT;');
+}
+
 const toStory = (row) => ({
   id: row.id,
   title: row.title,
@@ -47,6 +56,8 @@ const toStory = (row) => ({
   style: row.style || null,
   videos: JSON.parse(row.videos || '[]'),
   aspect: row.aspect || '9:16',
+  template: row.template || 'cartoon',
+  news: row.news ? JSON.parse(row.news) : null,
 });
 
 const getStories = async () => {
@@ -65,8 +76,8 @@ exports.getStory = getStory;
 exports.saveStory = async (story) => {
   story.storyboard = story.storyboard.map(compactShot);
   db.prepare(
-    `INSERT INTO stories (id, title, createdAt, shotCount, storyboard, style, videos, aspect)
-     VALUES (@id, @title, @createdAt, @shotCount, @storyboard, @style, @videos, @aspect)
+    `INSERT INTO stories (id, title, createdAt, shotCount, storyboard, style, videos, aspect, template, news)
+     VALUES (@id, @title, @createdAt, @shotCount, @storyboard, @style, @videos, @aspect, @template, @news)
      ON CONFLICT(id) DO UPDATE SET
        title=excluded.title,
        createdAt=excluded.createdAt,
@@ -74,7 +85,9 @@ exports.saveStory = async (story) => {
        storyboard=excluded.storyboard,
        style=excluded.style,
        videos=excluded.videos,
-       aspect=excluded.aspect`
+       aspect=excluded.aspect,
+       template=excluded.template,
+       news=excluded.news`
   ).run({
     id: story.id,
     title: story.title,
@@ -84,6 +97,8 @@ exports.saveStory = async (story) => {
     style: story.style || null,
     videos: JSON.stringify(story.videos || []),
     aspect: story.aspect || '9:16',
+    template: story.template || 'cartoon',
+    news: story.news ? JSON.stringify(story.news) : null,
   });
   return story;
 };

@@ -49,6 +49,79 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}\\.(png|jpeg|webp)$"
     },
+    "template": {
+      "type": "string",
+      "enum": ["cartoon", "news"]
+    },
+    "news_project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kicker": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "headline": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ticker": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+        }
+      },
+      "minProperties": 1
+    },
+    "news_shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headline": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "chiron": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "photo": { "type": "string", "enum": ["real", "graphic"] },
+        "stats": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/news_stat" }
+        },
+        "chart": { "$ref": "#/$defs/news_chart" }
+      },
+      "minProperties": 1
+    },
+    "news_stat": {
+      "type": "object",
+      "required": ["label", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "delta": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "tone": { "type": "string", "enum": ["up", "down", "flat"] }
+      }
+    },
+    "news_chart": {
+      "type": "object",
+      "required": ["title", "series"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["line", "bar"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "series": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "required": ["label", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 12 },
+              "value": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
     "project": {
       "type": "object",
       "required": ["slug", "title", "aspect", "width", "height", "fps", "duration_s"],
@@ -63,7 +136,9 @@
         "duration_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 600 },
         "brand": { "type": "string", "maxLength": 80 },
         "style_lock": { "type": "string", "maxLength": 4000 },
-        "character_lock": { "type": "string", "maxLength": 4000 }
+        "character_lock": { "type": "string", "maxLength": 4000 },
+        "template": { "$ref": "#/$defs/template" },
+        "news": { "$ref": "#/$defs/news_project" }
       }
     },
     "shot": {
@@ -95,7 +170,8 @@
           "items": { "$ref": "#/$defs/reference" }
         },
         "still": { "$ref": "#/$defs/still" },
-        "visual": { "$ref": "#/$defs/visual" }
+        "visual": { "$ref": "#/$defs/visual" },
+        "news": { "$ref": "#/$defs/news_shot" }
       }
     },
     "motion": {

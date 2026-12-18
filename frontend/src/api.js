@@ -51,6 +51,20 @@ export const startAutopilotApi = (projectId, options = {}) => projectRequest(enc
 export const getAutopilotApi = async id => (await projectRequest(encodeURIComponent(id) + '/autopilot')).run;
 export const bakeProjectApi = (projectId, options = {}) => projectRequest(encodeURIComponent(projectId) + '/bake', 'POST', options);
 export const getBakeApi = async id => (await projectRequest(encodeURIComponent(id) + '/bake')).run;
+// 등록된 굽기 스킬(렌더러) 카탈로그
+const bakeSkillsCache = { promise: null };
+export const listBakeSkillsApi = async ({ refresh = false } = {}) => {
+  if (!bakeSkillsCache.promise || refresh) {
+    bakeSkillsCache.promise = fetch(`${API_BASE_URL}/bake/skills`)
+      .then(async response => {
+        if (!response.ok) throw new Error('렌더러 목록을 읽지 못했습니다');
+        const data = await response.json();
+        return data.skills || [];
+      })
+      .catch(error => { bakeSkillsCache.promise = null; throw error; });
+  }
+  return bakeSkillsCache.promise;
+};
 const bridgeRequest = async (route, data) => {
   const response = await fetch(API_BASE_URL + '/bridge/' + route, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
