@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const newsProps = require('./newsProps');
+const sianExport = require('../sianExport');
 
 const DEFAULT_COMPOSITION = 'StoryGenNews';
 const DEFAULT_ENTRY = 'src/index.ts';
@@ -67,7 +68,7 @@ function prepare({ project, bridge, shortMakerDir, outDir, assetPaths } = {}) {
   const built = newsProps.build({ project, bridge, shortMakerDir: root, assetPaths, outDir });
   const props = built.props;
   const slug = props.slug;
-  const targetDir = path.resolve(outDir || path.join(remotion, 'out', 'storygen-news', slug));
+  const targetDir = path.resolve(outDir || path.join(sianExport.exportRoot(), slug + '_news'));
   const renderDir = path.join(targetDir, 'render');
   const propsFile = path.join(targetDir, 'news-props.json');
   const reportFile = path.join(renderDir, slug + '_report.json');
