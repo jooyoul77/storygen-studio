@@ -35,6 +35,7 @@ ap.add_argument('--height')
 ap.add_argument('--fps')
 ap.add_argument('--motion')
 ap.add_argument('--max-i2v')
+ap.add_argument('--json-out')
 args, _unknown = ap.parse_known_args()
 
 out = Path(args.out_dir or '.')
@@ -68,6 +69,24 @@ print('오디오 믹스 완료', flush=True)
 video = out / ('%s.mp4' % args.name)
 video.write_bytes(b'mock-bake-mp4:' + args.name.encode())
 print('최종 mux 완료', flush=True)
+partial = os.environ.get('MOCK_BAKE_PARTIAL')
+if partial:
+    gates = {
+        'G1_plan': {'ok': True, 'shots': len(shots.get('shots', []))},
+        'G2_duration': {'ok': False, 'actual': 59.93, 'expect': 65.0},
+        'G3_audio': {'ok': partial != 'audio', 'codec': 'aac'},
+        'G4_format': {'ok': partial != 'format', 'codec': 'h264', 'size': '1080x1920'},
+        'G5_overlays': {'ok': True},
+        'G6_grid': {'ok': True},
+    }
+    report = {'schema': 'sian_report_v1', 'name': args.name, 'project': {'duration_s': 65.0},
+              'files': {'video': str(video), 'report': args.json_out}, 'gates': gates}
+    if args.json_out:
+        Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.json_out).write_text(json.dumps(report, ensure_ascii=False), encoding='utf-8')
+    print('RESULT ' + json.dumps({'ok': False, 'video': str(video), 'duration': 59.93,
+          'gates': {k: v.get('ok') for k, v in gates.items()}}, ensure_ascii=False), flush=True)
+    sys.exit(3)
 print('RESULT ' + json.dumps({'ok': True, 'video': str(video), 'duration': 35.0,
       'gates': {'G0_render': True, 'G2_duration': True}, 'i2v': 0,
       'bytes': video.stat().st_size}, ensure_ascii=False), flush=True)
@@ -270,6 +289,56 @@ test('canceling a bake kills the renderer, registers nothing, and frees the proj
   } finally {
     delete process.env.MOCK_BAKE_SLEEP;
     delete process.env.MOCK_BAKE_PIDFILE;
+  }
+});
+
+test('a duration-only gate failure (exit 3) still registers the finished mp4 with a warning', async () => {
+  progress.reset();
+  bake.resetRuns();
+  autopilot.resetRuns();
+  const projectId = await createProject('길이 경고 테스트');
+  process.env.MOCK_BAKE_PARTIAL = 'duration';
+  try {
+    const started = await requestJson('POST', '/projects/' + projectId + '/bake', {});
+    assert.equal(started.status, 202);
+    const { job } = await waitJob(started.body.jobId);
+    assert.equal(job.status, 'done', job.error || '');
+    assert.equal(job.percent, 100);
+    const run = await waitRun(projectId);
+    assert.equal(run.status, 'done', run.error || '');
+    assert.equal(run.ready, true);
+    assert.equal(run.gates.G2_duration.ok, false);
+    assert.ok(run.warnings.some(line => line.includes('59.93') && line.includes('65')), JSON.stringify(run.warnings));
+    assert.match(run.warnings.join(' '), /G2_duration/);
+    const fetched = await requestJson('GET', '/projects/' + projectId);
+    assert.equal(fetched.body.story.videos.length, 1);
+    assert.equal(fetched.body.story.videos[0].kind, 'bake');
+    assert.equal(fetched.body.story.videos[0].skill, 'cartoon');
+    assert.ok(fs.existsSync(path.join(videoDir, fetched.body.story.videos[0].file)));
+  } finally {
+    delete process.env.MOCK_BAKE_PARTIAL;
+  }
+});
+
+test('a report with a broken audio or format gate is not registered', async () => {
+  progress.reset();
+  bake.resetRuns();
+  autopilot.resetRuns();
+  const projectId = await createProject('오디오 불량 테스트');
+  process.env.MOCK_BAKE_PARTIAL = 'audio';
+  try {
+    const started = await requestJson('POST', '/projects/' + projectId + '/bake', {});
+    assert.equal(started.status, 202);
+    const { job } = await waitJob(started.body.jobId);
+    assert.equal(job.status, 'error');
+    assert.match(job.error, /G3_audio/);
+    const run = await waitRun(projectId);
+    assert.equal(run.status, 'error');
+    assert.match(run.error, /G3_audio/);
+    const fetched = await requestJson('GET', '/projects/' + projectId);
+    assert.equal(fetched.body.story.videos.length, 0);
+  } finally {
+    delete process.env.MOCK_BAKE_PARTIAL;
   }
 });
 

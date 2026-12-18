@@ -1,5 +1,7 @@
-// 원클릭 완제품 굽기: sian 번들 내보내기 → SHORT_MAKER_DIR/scripts/sian_to_video.py 직접 실행 →
-// 진행률(kind: 'bake') → 최종 MP4를 data/videos/와 프로젝트 결과물(videos)에 등록한다.
+// 원클릭 완제품 굽기: 스킬 레지스트리로 렌더러를 고른 뒤
+//   입력 내보내기(스킬 prepare) → 렌더 프로세스 실행(스킬 command) → 진행률(kind: 'bake')
+//   → 결과물 판정(스킬 collect) → 최종 MP4를 data/videos/와 프로젝트 결과물(videos)에 등록.
+// Phase 4: 렌더러가 남긴 정상 MP4를 게이트 경고 때문에 버리지 않는다(스킬이 판정).
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -8,16 +10,15 @@ const { createHash } = require('node:crypto');
 const progress = require('./progress');
 const cancellation = require('./cancellation');
 const galleryStore = require('./galleryStore');
-const sianExport = require('./sianExport');
+const registry = require('./bakeSkills');
 const { videoDir, publicUrl } = require('./assets');
 
-const STAGE_WEIGHTS = { export: 5, render: 85, register: 10 };
 const LOG_LIMIT = 40;
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 const runs = new Map();
 const active = new Map();
 
-// sian 로그 이정표 → 렌더 단계 퍼센트(근사치). 정확한 프레임 진행은 sian 쪽 몫이다.
+// 렌더 로그 이정표 → 렌더 단계 퍼센트(근사치). 정확한 프레임 진행은 렌더러 쪽 몫이다.
 const MILESTONES = [
   { test: /컷\s*\d+개/, percent: 8 },
   { test: /자막|오버레이/, percent: 35 },
@@ -33,19 +34,9 @@ function finishIfRunning(progressService, jobId, options) {
   try { progressService.finishJob(jobId, options); } catch { /* job may be trimmed */ }
 }
 
-/** SHORT_MAKER_DIR과 sian_to_video.py를 확인한다. 없으면 한국어 안내 오류를 던진다. */
+/** 기본(카툰) 렌더러 확인. 스킬별 점검은 각 스킬의 check()가 담당한다. */
 function checkShortMaker(dir = process.env.SHORT_MAKER_DIR) {
-  const raw = typeof dir === 'string' ? dir.trim() : '';
-  if (!raw) throw new Error('SHORT_MAKER_DIR 환경 변수를 설정하세요. (short-maker 저장소 폴더 경로)');
-  const root = path.resolve(raw);
-  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
-    throw new Error('SHORT_MAKER_DIR 폴더를 찾을 수 없습니다: ' + root);
-  }
-  const script = path.join(root, 'scripts', 'sian_to_video.py');
-  if (!fs.existsSync(script)) {
-    throw new Error('sian_to_video.py를 찾을 수 없습니다: ' + script + ' (SHORT_MAKER_DIR를 확인하세요)');
-  }
-  return { root, script };
+  return registry.cartoon.check({ shortMakerDir: dir });
 }
 
 function nextRenderPercent(line, current) {
@@ -94,11 +85,9 @@ function stopProcess(child, deps = {}) {
   return exited.then(done => ({ killed: done }));
 }
 
-function failureMessage(outcome, log) {
-  const tail = log.at(-1) || '';
-  if (outcome.error) return 'sian_to_video.py를 실행하지 못했습니다: ' + outcome.error.message;
-  if (outcome.signal) return 'sian_to_video.py가 중단되었습니다 (신호 ' + outcome.signal + ')';
-  return 'sian_to_video.py가 실패했습니다 (종료 코드 ' + outcome.code + ')' + (tail ? ' · ' + tail : '');
+function tailOf(log) {
+  const line = Array.isArray(log) && log.length ? log[log.length - 1] : '';
+  return typeof line === 'string' ? line.trim() : '';
 }
 
 function beginBake(story, options = {}, deps = {}) {
@@ -107,20 +96,25 @@ function beginBake(story, options = {}, deps = {}) {
   }
   const progressService = deps.progressService || progress;
   const cancellationService = deps.cancellation || cancellation;
-  const { root, script } = checkShortMaker(options.shortMakerDir || deps.shortMakerDir);
+  const template = options.template || story.template || 'cartoon';
+  const resolveSkill = deps.resolveSkill || registry.resolveSkill;
+  const skill = resolveSkill({ template, skillId: options.skill || options.skillId });
+  const shortMakerDir = options.shortMakerDir || deps.shortMakerDir || process.env.SHORT_MAKER_DIR;
+  // 시작 전 점검: 여기서 던지는 오류는 컨트롤러가 400으로 돌려준다.
+  const checked = skill.check({ shortMakerDir, deps, options }) || {};
+
   const job = progressService.startJob({
     kind: 'bake',
     title: '완제품 굽기',
-    stages: [
-      { id: 'export', label: '내보내기', weight: STAGE_WEIGHTS.export },
-      { id: 'render', label: 'sian 렌더', weight: STAGE_WEIGHTS.render },
-      { id: 'register', label: '결과물 등록', weight: STAGE_WEIGHTS.register },
-    ],
+    stages: skill.stages.map(stage => ({ ...stage })),
     shots: story.storyboard.map((_shot, index) => ({ index, label: '컷 ' + (index + 1), status: 'pending', percent: 0 })),
   });
   const run = {
     projectId: story.id || null,
     jobId: job.id,
+    skill: skill.id,
+    skillLabel: skill.label,
+    template,
     status: 'running',
     startedAt: new Date().toISOString(),
     finishedAt: null,
@@ -129,7 +123,7 @@ function beginBake(story, options = {}, deps = {}) {
     result: null,
     gates: null,
     video: null,
-    warnings: [],
+    warnings: Array.isArray(checked.warnings) ? [...checked.warnings] : [],
     log: [],
     pid: null,
     error: null,
@@ -139,7 +133,7 @@ function beginBake(story, options = {}, deps = {}) {
   const token = cancellationService.create(job.id);
   const promise = new Promise(resolve => {
     const start = () => {
-      execute({ story, options, deps, jobId: job.id, progressService, run, token, root, script })
+      execute({ story, skill, options, deps, jobId: job.id, progressService, run, token, shortMakerDir })
         .then(resolve)
         .catch(error => {
           const canceled = token.canceled || error.canceled;
@@ -164,39 +158,51 @@ function beginBake(story, options = {}, deps = {}) {
   return { jobId: job.id, promise, run };
 }
 
-async function execute({ story, options = {}, deps = {}, jobId, progressService, run, token, root, script }) {
-  const python = options.python || deps.python || process.env.SIAN_PYTHON || 'python';
+async function execute({ story, skill, options = {}, deps = {}, jobId, progressService, run, token, shortMakerDir }) {
   const spawnFn = deps.spawn || spawn;
-  const buildExport = deps.buildExport || sianExport.buildSianExport;
-  const writeExport = deps.writeExport || sianExport.writeSianExport;
   const saveStory = deps.saveStory || (updated => galleryStore.saveStory(updated));
   const setStage = (stage, patch) => { if (!token.canceled) progressService.updateStage(jobId, stage, patch); };
-
-  setStage('export', { status: 'running', percent: 10, message: 'sian 파일 내보내기' });
-  const bundle = buildExport({
+  const ctx = {
     project: story,
-    shortMakerDir: root,
+    bridge: options.bridge,
+    template: run.template,
+    skillId: skill.id,
+    shortMakerDir,
     outDir: options.outDir,
     assetPaths: options.assetPaths,
-  });
-  writeExport(bundle);
-  const manifest = bundle.manifest;
+    options,
+    deps,
+  };
+
+  setStage('export', { status: 'running', percent: 10, message: '입력 내보내기' });
+  const prepared = skill.prepare(ctx);
+  if (typeof prepared.write === 'function') prepared.write(ctx);
+  const manifest = prepared.manifest;
   run.outDir = manifest.outDir;
-  run.manifest = { files: manifest.files, unresolved: manifest.unresolved, command: manifest.command.shell };
-  if (manifest.unresolved.length) {
-    run.warnings.push('확인되지 않은 자산 ' + manifest.unresolved.length + '개: ' +
-      manifest.unresolved.slice(0, 5).join(', '));
+  run.manifest = {
+    files: manifest.files,
+    unresolved: manifest.unresolved || [],
+    command: manifest.command?.shellLine || manifest.command?.shell || null,
+    renderer: manifest.renderer || null,
+  };
+  const unresolved = manifest.unresolved || [];
+  if (unresolved.length) {
+    run.warnings.push('확인되지 않은 자산 ' + unresolved.length + '개: ' + unresolved.slice(0, 5).join(', '));
+  }
+  for (const warning of manifest.warnings || []) {
+    if (!run.warnings.includes(warning)) run.warnings.push(warning);
   }
   setStage('export', { status: 'done', percent: 100, message: '내보내기 완료 · ' + path.basename(manifest.outDir) });
   if (token.canceled) return canceledRun({ run, progressService, jobId });
 
-  setStage('render', { status: 'running', percent: 2, message: 'sian_to_video.py 실행' });
-  const renderScript = manifest.command.script || script;
-  const child = spawnFn(python, [renderScript, ...(manifest.command.args || [])], {
-    cwd: root,
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+  const spec = skill.command(manifest, ctx);
+  setStage('render', { status: 'running', percent: 2, message: (skill.label || '렌더') + ' 시작' });
+  const child = spawnFn(spec.command, spec.args, {
+    cwd: spec.cwd,
+    env: { ...process.env, ...(spec.env || {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
+    shell: Boolean(spec.shell),
   });
   run.pid = child.pid || null;
   token.onCancel(() => stopProcess(child, deps));
@@ -214,44 +220,61 @@ async function execute({ story, options = {}, deps = {}, jobId, progressService,
   readLines(child.stdout, onLine);
   readLines(child.stderr, onLine);
 
+  const timeoutMs = Number(options.timeoutMs || process.env.BAKE_TIMEOUT_MS || DEFAULT_TIMEOUT_MS);
   const outcome = await new Promise(resolve => {
-    child.once('error', error => resolve({ error }));
-    child.once('close', (code, signal) => resolve({ code, signal }));
+    const timer = setTimeout(() => {
+      stopProcess(child, deps).then(() => resolve({ code: null, signal: null, timeout: true }));
+    }, timeoutMs);
+    timer.unref?.();
+    child.once('error', error => { clearTimeout(timer); resolve({ error }); });
+    child.once('close', (code, signal) => { clearTimeout(timer); resolve({ code, signal }); });
   });
   if (token.canceled) return canceledRun({ run, progressService, jobId });
+  if (outcome.timeout) throw new Error('굽기 시간이 초과되었습니다 (' + timeoutMs + 'ms)');
 
-  if (outcome.error || outcome.code !== 0) throw new Error(failureMessage(outcome, run.log));
-  if (run.result && run.result.ok === false) {
-    const failed = Object.entries(run.result.gates || {}).filter(([, ok]) => !ok).map(([gate]) => gate);
-    throw new Error('sian 게이트를 통과하지 못했습니다' + (failed.length ? ': ' + failed.join(', ') : ''));
+  setStage('render', { status: 'done', percent: 100, message: (skill.label || '렌더') + ' 완료' });
+  const collected = skill.collect({
+    exitCode: outcome.code, signal: outcome.signal, error: outcome.error,
+    manifest, result: run.result, run, deps, ctx,
+  });
+  for (const warning of collected.warnings || []) {
+    if (!run.warnings.includes(warning)) run.warnings.push(warning);
+  }
+  if (!collected.ok) {
+    const tail = tailOf(run.log);
+    const base = collected.error || ((skill.label || '렌더러') + '가 실패했습니다 (종료 코드 ' + outcome.code + ')');
+    throw new Error(tail && !base.includes(tail) ? base + ' · ' + tail : base);
   }
 
-  const finalPath = run.result?.video || path.join(manifest.command.renderDir, manifest.slug + '.mp4');
-  if (!fs.existsSync(finalPath)) throw new Error('sian 렌더 결과 MP4를 찾을 수 없습니다: ' + finalPath);
+  const finalPath = collected.videoPath;
+  if (!finalPath || !fs.existsSync(finalPath)) {
+    throw new Error('렌더 결과 MP4를 찾을 수 없습니다: ' + (finalPath || '(경로 없음)'));
+  }
   const bytes = fs.readFileSync(finalPath);
-  if (!bytes.length) throw new Error('sian 렌더 결과 MP4가 비어 있습니다: ' + finalPath);
+  if (!bytes.length) throw new Error('렌더 결과 MP4가 비어 있습니다: ' + finalPath);
 
-  setStage('render', { status: 'done', percent: 100, message: 'sian 렌더 완료' });
   setStage('register', { status: 'running', percent: 20, message: '결과물 등록' });
   const file = 'bake_' + createHash('sha256').update(bytes).digest('hex').slice(0, 24) + '.mp4';
   fs.mkdirSync(videoDir, { recursive: true });
   fs.writeFileSync(path.join(videoDir, file), bytes);
+  const duration = collected.duration ?? run.result?.duration ?? null;
   const entry = {
     url: publicUrl('videos', file),
     poster: story.storyboard[0]?.imageUrl,
     createdAt: new Date().toISOString(),
     kind: 'bake',
+    skill: skill.id,
     file,
     bytes: bytes.length,
-    duration: run.result?.duration ?? null,
+    duration,
   };
   const videos = [...(story.videos || []).filter(video => video.url !== entry.url), entry];
   await saveStory({ ...story, videos });
   Object.assign(run, {
     status: 'done',
     finishedAt: new Date().toISOString(),
-    video: { file, url: entry.url, bytes: bytes.length, duration: entry.duration },
-    gates: run.result?.gates || null,
+    video: { file, url: entry.url, bytes: bytes.length, duration, skill: skill.id },
+    gates: collected.gates || run.result?.gates || null,
     ready: true,
     error: null,
   });
@@ -286,7 +309,6 @@ function resetRuns() {
 }
 
 module.exports = {
-  STAGE_WEIGHTS,
   checkShortMaker,
   nextRenderPercent,
   beginBake,
@@ -295,4 +317,5 @@ module.exports = {
   activeJobId,
   resetRuns,
   stopProcess,
+  MILESTONES,
 };

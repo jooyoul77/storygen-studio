@@ -22,6 +22,7 @@ const storyboardLogRoutes = require('../src/routes/storyboardLogRoutes');
 const bridgeRoutes = require('../src/routes/bridgeRoutes');
 const progressRoutes = require('../src/routes/progressRoutes');
 const projectRoutes = require('../src/routes/projectRoutes');
+const bakeRoutes = require('../src/routes/bakeRoutes');
 
 const app = express();
 const port = process.env.PORT || 3005;
@@ -47,6 +48,7 @@ app.use('/api/storyboard-logs', storyboardLogRoutes);
 app.use('/api/bridge', bridgeRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/bake', bakeRoutes);
 
 app.get('/', (req, res) => {
   res.send('StoryGenApp Backend is running!');

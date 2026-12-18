@@ -2,6 +2,7 @@ const path = require('node:path');
 const galleryStore = require('../services/galleryStore');
 const autopilot = require('../services/autopilot');
 const bake = require('../services/bake');
+const bakeSkills = require('../services/bakeSkills');
 const { exportRoot, pathInside } = require('../services/sianExport');
 
 function publicRun(run) {
@@ -68,7 +69,12 @@ exports.startBake = async (req, res) => {
         return res.status(400).json({ error: 'outDir는 SIAN_EXPORT_DIR 안이어야 합니다' });
       }
     }
-    const { jobId } = bake.beginBake(story, { outDir, python: input.python });
+    const { jobId } = bake.beginBake(story, {
+      outDir,
+      python: input.python,
+      template: input.template,
+      skill: input.skill,
+    });
     res.status(202).json({ projectId, jobId, progressJobId: jobId, status: 'running' });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -77,4 +83,12 @@ exports.startBake = async (req, res) => {
 
 exports.getBake = (req, res) => {
   res.json({ run: publicRun(bake.getRun(req.params.id)) });
+};
+
+exports.listBakeSkills = (req, res) => {
+  try {
+    res.json({ skills: bakeSkills.describeSkills({}) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 };
