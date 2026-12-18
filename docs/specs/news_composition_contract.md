@@ -17,7 +17,7 @@ short-maker 쪽에서 아래 컴포지션 하나를 등록하면 StoryGen에서 
 | 크기 | props의 `format.width` × `format.height` — `1080×1920`(9:16) 또는 `1920×1080`(16:9) |
 | fps | props의 `format.fps` (StoryGen 기본 30) |
 | 길이 | props의 `format.frames` (`calculateMetadata`로 props 기반 지정 권장) |
-| 오디오 | StoryGen은 `--muted`로 렌더한다. 나레이션 합성은 후속 `voice_studio` 스킬 몫. |
+| 오디오 | 기본은 StoryGen이 `--muted`로 렌더한다. 프로젝트에 `voice` 트랙이 있으면 props `audio`가 `{ file: "voice_<slug>/dialogue.wav", muted: false, duration_s }`로 채워지고, WAV가 `<remotion>/public/voice_<slug>/`에 미리 복사된다(`docs/specs/voice_studio_contract.md` §7). 컴포지션이 `audio.file`을 `staticFile`로 읽어 재생하는 것은 short-maker 몫이다. |
 
 `Root.tsx` 예:
 
@@ -49,6 +49,7 @@ short-maker 쪽에서 아래 컴포지션 하나를 등록하면 StoryGen에서 
 - `shots[i].chart`: `kind` `line`|`bar`, `series` 2~24점, `source` 배지. 축 눈금·숫자는 그리지 않는다
   (기존 뉴스판 규칙: 축 숫자 금지, 출처만 표기).
 - 프로젝트 공통: `headline`(상단 헤드라인 배너), `kicker`, `brand`, `ticker`(하단 흐르는 띠), `source`.
+- `audio`: `{ file, url, muted, duration_s }`. `file`은 `public/` 기준 상대 경로(`voice_<slug>/dialogue.wav`)이고, `muted: false`면 렌더 명령의 `--muted`를 빼야 한다(StoryGen이 음성 트랙이 있을 때 조정). `file: null`이면 그대로 무음 렌더.
 
 ## 3. 렌더 명령 (StoryGen이 실행)
 

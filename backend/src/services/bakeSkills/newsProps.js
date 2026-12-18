@@ -6,6 +6,7 @@ const path = require('node:path');
 const { ASPECTS, normalizeAspect } = require('../aspect');
 const { validateBridge, projectToBridge } = require('../bridgeContract');
 const { slugify, makeResolver, resolveVisualFile, toSianPath } = require('../sianExport');
+const voiceStudio = require('./voiceStudio');
 
 const SCHEMA = 'storygen_news_props_v1';
 const DEFAULT_WARNINGS_LIMIT = 12;
@@ -101,6 +102,20 @@ function build({ project, bridge, shortMakerDir, assetPaths, outDir } = {}) {
   const warnings = [];
   const assetMap = {};
   const staged = [];
+  // 사전 음성 생성(voice_studio) 계약: 프로젝트에 음성 트랙이 있으면 뉴스판이 그 WAV를 쓴다.
+  const voice = project ? voiceStudio.voiceTrackFor(project) : null;
+  const audio = { file: null, muted: true };
+  if (voice) {
+    if (voice.path) {
+      audio.file = 'voice_' + slug + '/dialogue.wav';
+      audio.url = voice.url;
+      audio.muted = false;
+      audio.duration_s = voice.duration_s;
+      staged.push({ shot: 0, from: voice.path, to: audio.file, kind: 'voice' });
+    } else {
+      warnings.push('음성 트랙 파일을 찾지 못해 뉴스판을 무음으로 렌더합니다: ' + (voice.file || '(파일 없음)'));
+    }
+  }
   let cursor = 0;
 
   const shots = doc.shots.map((shot, index) => {
@@ -185,7 +200,7 @@ function build({ project, bridge, shortMakerDir, assetPaths, outDir } = {}) {
     layout: JSON.parse(JSON.stringify(layout)),
     shots,
     assets: assetMap,
-    audio: { file: null, muted: true },
+    audio,
     warnings: warnings.slice(0, DEFAULT_WARNINGS_LIMIT),
     outDir: outDir ? path.resolve(outDir) : null,
   };

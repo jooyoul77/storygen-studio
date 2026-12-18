@@ -12,6 +12,7 @@ const cancellation = require('./cancellation');
 const galleryStore = require('./galleryStore');
 const registry = require('./bakeSkills');
 const { videoDir, publicUrl } = require('./assets');
+const { storeAudio } = require('./media');
 
 const LOG_LIMIT = 40;
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
@@ -247,6 +248,10 @@ async function execute({ story, skill, options = {}, deps = {}, jobId, progressS
   }
 
   const finalPath = collected.videoPath;
+  // 음성 스킬(voice_studio 등)은 MP4 대신 WAV 음성 트랙을 낸다.
+  if (!finalPath && collected.audioPath) {
+    return await registerVoiceTrack({ story, collected, skill, saveStory, setStage, run, progressService, jobId });
+  }
   if (!finalPath || !fs.existsSync(finalPath)) {
     throw new Error('렌더 결과 MP4를 찾을 수 없습니다: ' + (finalPath || '(경로 없음)'));
   }
@@ -281,6 +286,51 @@ async function execute({ story, skill, options = {}, deps = {}, jobId, progressS
   setStage('register', { status: 'done', percent: 100, message: '결과물 등록 완료' });
   finishIfRunning(progressService, jobId, { status: 'done' });
   return run;
+}
+
+function registerVoiceTrack({ story, collected, skill, saveStory, setStage, run, progressService, jobId }) {
+  const audioPath = collected.audioPath;
+  if (!audioPath || !fs.existsSync(audioPath)) throw new Error('음성 결과물을 찾을 수 없습니다: ' + (audioPath || '(경로 없음)'));
+  const bytes = fs.readFileSync(audioPath);
+  if (!bytes.length) throw new Error('음성 결과물이 비어 있습니다: ' + audioPath);
+  return (async () => {
+    setStage('register', { status: 'running', percent: 20, message: '음성 트랙 등록' });
+    let assetId;
+    try {
+      assetId = await storeAudio(bytes);
+    } catch (error) {
+      throw new Error('음성 트랙을 저장하지 못했습니다: ' + error.message);
+    }
+    const duration = collected.duration ?? null;
+    const entry = {
+      url: publicUrl('assets', assetId),
+      file: assetId,
+      createdAt: new Date().toISOString(),
+      kind: 'voice',
+      skill: skill.id,
+      bytes: bytes.length,
+      duration_s: duration,
+      backend: collected.track?.backend || null,
+      shots: collected.track?.shots || [],
+      sfx: collected.track?.sfx || { events: [], blocked: [] },
+      report: collected.report || null,
+    };
+    await saveStory({ ...story, voice: entry });
+    Object.assign(run, {
+      status: 'done',
+      finishedAt: new Date().toISOString(),
+      voice: {
+        file: assetId, url: entry.url, bytes: entry.bytes, duration_s: duration, skill: skill.id,
+        backend: entry.backend, shots: entry.shots, sfx: entry.sfx, report: entry.report,
+      },
+      gates: collected.gates || null,
+      ready: true,
+      error: null,
+    });
+    setStage('register', { status: 'done', percent: 100, message: '음성 트랙 등록 완료 (' + (duration ?? '?') + '초)' });
+    finishIfRunning(progressService, jobId, { status: 'done' });
+    return run;
+  })();
 }
 
 function canceledRun({ run, progressService, jobId }) {

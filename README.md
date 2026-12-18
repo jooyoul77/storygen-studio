@@ -25,6 +25,7 @@ Save a new project with Ctrl+S or ⌘S. Subsequent shot edits sync to the projec
 - For local planning, start Ollama, run `ollama pull qwen3:4b-instruct`, set `LLM_PROVIDER=ollama` in `backend/.env`, then restart StoryGen. Override `OLLAMA_URL` and `OLLAMA_MODEL` as needed. Keep the motion prompt when using a text-only model. Automatic analysis of adjacent images requires a vision model. See [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs).
 - Give each character a unique name and identifying traits. A short story can expand into a board. Matching the requested number of shots with one line or sentence per shot preserves the event order. Review the draft, cast, camera, dialogue and timing before requesting paid images. Planning uses 4/6/8-second slots. The preview reflects any provider-specific rounding. Scene, cast and large scale changes trigger cuts when interpolation could cause artifacts.
 - Select voices and generate a timed WAV and SRT. The default on macOS uses Mandarin system voices via `say`. Other platforms default to disabled. Set `TTS_PROVIDER=off` to disable it or explicitly choose `minimax` with `MINIMAX_API_KEY` and `MINIMAX_SPEECH_MODEL`. The paid option sends lines to [MiniMax](https://platform.minimax.io/docs/api-reference/speech-t2a-http) when selected. Open the assembled video and save a separate mix with the generated voice, a selectable subtitle track and optional music. Regenerate speech after editing dialogue or timing.
+- Voice studio (`voice_studio` bake skill): `POST /api/projects/:id/bake` with `{"template":"voice_studio"}` synthesizes each cut, measures it and writes one `dialogue.wav` plus `stories.voice`. The sync gate keeps `audio − cut` within `[-0.5, +0.3]` seconds and **never speeds audio up** to fit: an overlength line is reported with a sentence-split instruction. Backends: `edge` (Edge TTS), `gptsovits` (local GPT-SoVITS zero-shot HTTP) and `command` (any existing TTS CLI). Sound effects come from `sfx_library.json`; assets without a license, or with a non-commercial license, are excluded and reported. See `docs/specs/voice_studio_contract.md` and `docs/PHASE5_REPORT.md`.
 - Run `npm run eval:director` in the backend for an optional 12-script Ollama check. The report at `backend/data/director-eval.json` covers timing, ordering, cast and cuts. No images or videos are generated. The server listens on loopback by default. Configure `HOST` and `FRONTEND_ORIGIN` for non-loopback use behind access controls.
 
 ## Optional ComfyUI image generation
@@ -86,6 +87,16 @@ MINIMAX_IMAGE_MODEL=image-01
 VIDEO_PROVIDER=                # "minimax" generates clips with MiniMax-H3 instead of Vertex Veo
 MINIMAX_VIDEO_MODEL=MiniMax-H3
 MINIMAX_VIDEO_RESOLUTION=2K
+
+# Voice studio (Phase 5)
+VOICE_TTS_BACKEND=              # edge | gptsovits | command
+VOICE_TTS_CMD=                  # command backend template: {out} {text_file} {voice} {speaker} {index}
+VOICE_TTS_RAW_EXT=wav
+VOICE_EDGE_TTS_BIN=edge-tts
+VOICE_GPTSOVITS_URL=http://127.0.0.1:9880/tts
+VOICE_PROFILES=                 # voice_profiles.json path
+VOICE_SFX_LIBRARY=              # sfx_library.json path (CC0 / CC-BY / local only)
+VOICE_FFMPEG_BIN=               # defaults to ffmpeg-static
 ```
 
 With `LLM_PROVIDER=minimax`, text defaults to `MiniMax-M3.1-Flash`. Explicit model selections are preserved. Flash uses adaptive thinking with `MINIMAX_TEXT_REASONING_EFFORT` set to low, medium, high, xhigh or max (default). M3 still accepts `MINIMAX_TEXT_THINKING=disabled`. M4 ignores that legacy value. See [MiniMax text models](https://platform.minimax.io/docs/guides/text-generation).

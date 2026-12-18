@@ -4,8 +4,9 @@
 const registry = require('./registry');
 const cartoon = require('./cartoon');
 const news = require('./news');
+const voiceStudio = require('./voiceStudio');
 
-for (const skill of [cartoon, news]) {
+for (const skill of [cartoon, news, voiceStudio]) {
   if (!registry.getSkill(skill.id)) registry.registerSkill(skill);
 }
 
@@ -39,5 +40,6 @@ module.exports = {
   ...registry,
   cartoon,
   news,
+  voiceStudio,
   describeSkills,
 };

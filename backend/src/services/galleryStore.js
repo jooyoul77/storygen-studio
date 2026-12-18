@@ -46,6 +46,9 @@ if (!columns.has('template')) {
 if (!columns.has('news')) {
   db.exec('ALTER TABLE stories ADD COLUMN news TEXT;');
 }
+if (!columns.has('voice')) {
+  db.exec('ALTER TABLE stories ADD COLUMN voice TEXT;');
+}
 
 const toStory = (row) => ({
   id: row.id,
@@ -58,6 +61,7 @@ const toStory = (row) => ({
   aspect: row.aspect || '9:16',
   template: row.template || 'cartoon',
   news: row.news ? JSON.parse(row.news) : null,
+  voice: row.voice ? JSON.parse(row.voice) : null,
 });
 
 const getStories = async () => {
@@ -76,8 +80,8 @@ exports.getStory = getStory;
 exports.saveStory = async (story) => {
   story.storyboard = story.storyboard.map(compactShot);
   db.prepare(
-    `INSERT INTO stories (id, title, createdAt, shotCount, storyboard, style, videos, aspect, template, news)
-     VALUES (@id, @title, @createdAt, @shotCount, @storyboard, @style, @videos, @aspect, @template, @news)
+    `INSERT INTO stories (id, title, createdAt, shotCount, storyboard, style, videos, aspect, template, news, voice)
+     VALUES (@id, @title, @createdAt, @shotCount, @storyboard, @style, @videos, @aspect, @template, @news, @voice)
      ON CONFLICT(id) DO UPDATE SET
        title=excluded.title,
        createdAt=excluded.createdAt,
@@ -87,7 +91,8 @@ exports.saveStory = async (story) => {
        videos=excluded.videos,
        aspect=excluded.aspect,
        template=excluded.template,
-       news=excluded.news`
+       news=excluded.news,
+       voice=excluded.voice`
   ).run({
     id: story.id,
     title: story.title,
@@ -99,6 +104,7 @@ exports.saveStory = async (story) => {
     aspect: story.aspect || '9:16',
     template: story.template || 'cartoon',
     news: story.news ? JSON.stringify(story.news) : null,
+    voice: story.voice ? JSON.stringify(story.voice) : null,
   });
   return story;
 };

@@ -124,8 +124,9 @@ function buildCommand(manifest, ctx = {}) {
     manifest.files.video,
     '--props=' + manifest.files.props,
     '--concurrency=' + concurrencyFor(ctx.options),
-    '--muted',
   ];
+  // 사전 음성 트랙(voice_studio)이 있으면 소리를 살린다.
+  if (manifest.props?.audio?.muted !== false) args.push('--muted');
   return {
     command: bin,
     args,

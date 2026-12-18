@@ -83,7 +83,7 @@ test('registry resolves the default cartoon skill and the news skill by template
   assert.equal(bakeSkills.resolveSkill({ template: 'news' }).id, 'news');
   assert.equal(bakeSkills.resolveSkill({ skillId: 'news' }).id, 'news');
   assert.throws(() => bakeSkills.resolveSkill({ template: '3d' }), /3d/);
-  assert.deepEqual(bakeSkills.listSkills().map(skill => skill.id), ['cartoon', 'news']);
+  assert.deepEqual(bakeSkills.listSkills().map(skill => skill.id), ['cartoon', 'news', 'voice_studio']);
 });
 
 test('registry rejects invalid, duplicate and incomplete skills', () => {
@@ -338,7 +338,7 @@ test('GET /api/bake/skills lists every registered skill with readiness', async (
   const listed = await requestJson('GET', '/bake/skills');
   assert.equal(listed.status, 200);
   const ids = listed.body.skills.map(skill => skill.id);
-  assert.deepEqual(ids, ['cartoon', 'news']);
+  assert.deepEqual(ids, ['cartoon', 'news', 'voice_studio']);
   for (const skill of listed.body.skills) {
     assert.equal(typeof skill.label, 'string');
     assert.ok(Array.isArray(skill.templates));
