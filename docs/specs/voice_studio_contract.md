@@ -117,7 +117,6 @@ VOICE_EDGE_TTS_BIN=edge-tts
 VOICE_GPTSOVITS_URL=http://127.0.0.1:9880/tts
 VOICE_GPTSOVITS_TEXT_LANG=ko
 VOICE_GPTSOVITS_PROMPT_LANG=ko
-VOICE_PYTHON=python                 # (예약) 파이썬 기반 TTS 확장용
 VOICE_PROFILES=                     # voice_profiles.json 경로
 VOICE_SFX_LIBRARY=                  # sfx_library.json 경로
 VOICE_FFMPEG_BIN=                   # ffmpeg 경로(기본 ffmpeg-static)

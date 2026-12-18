@@ -98,10 +98,6 @@ function edgeBin(env = process.env) {
   return envValue('VOICE_EDGE_TTS_BIN', env) || 'edge-tts';
 }
 
-function pythonBin(env = process.env) {
-  return envValue('VOICE_PYTHON', env) || envValue('SIAN_PYTHON', env) || 'python';
-}
-
 // ---------------------------------------------------------------- 프로필
 
 function normalizeProfile(name, raw) {
